@@ -1,0 +1,10 @@
+{% if flash %}
+<div class="flash-stack">
+  {% for message in flash %}
+  <div class="alert alert-{{ message.kind }}" role="{{ 'alert' if message.kind == 'error' else 'status' }}">
+    <span class="alert-icon" aria-hidden="true">{% if message.kind == 'success' %}✓{% elif message.kind == 'error' %}!{% else %}i{% endif %}</span>
+    <span>{{ message.text }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

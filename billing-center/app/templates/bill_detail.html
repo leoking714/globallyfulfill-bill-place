@@ -1,0 +1,110 @@
+{% extends "customer_base.html" %}
+{% block title %}{{ t('detail.page_title', period=bill|period) }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="{{ t('nav.bills') }}">
+  <a href="/billing">{{ t('nav.bills') }}</a>
+  <span class="breadcrumb-sep" aria-hidden="true">/</span>
+  <span aria-current="page">{{ bill|period }}</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-copy">
+    <h1>{{ t('detail.heading', period=bill|period) }}</h1>
+    <p class="page-sub">{{ t('detail.subtitle') }}</p>
+  </div>
+  <a class="btn btn-primary" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+</div>
+
+{% if bill.status == 'void' %}
+<div class="alert alert-error" role="alert">
+  <span class="alert-icon" aria-hidden="true">!</span>
+  <span>{{ t('detail.void_notice') }}</span>
+</div>
+{% endif %}
+
+<section class="card summary-card">
+  <div class="summary-head">
+    <h2>{{ t('detail.summary') }}</h2>
+    <span class="pill pill-customer">{{ t('common.customer_no') }} {{ bill.customer_no }}</span>
+  </div>
+  <dl class="summary-grid">
+    <div>
+      <dt>{{ t('common.bill_no') }}</dt>
+      <dd class="bill-no">{{ bill.bill_no }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.period') }}</dt>
+      <dd>{{ bill|period }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.bill_date') }}</dt>
+      <dd>{{ bill.bill_date }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.amount') }}</dt>
+      <dd class="money">{{ bill.amount_minor|money(bill.currency) }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.version') }}</dt>
+      <dd>v{{ bill.version }}</dd>
+    </div>
+  </dl>
+</section>
+
+<section class="card detail-card">
+  <div class="tabs" role="tablist" aria-label="{{ t('detail.tab_details') }}">
+    <button type="button" class="tab is-active" id="tab-details" role="tab" aria-selected="true" aria-controls="panel-details" data-tab="details">{{ t('detail.tab_details') }}</button>
+    <button type="button" class="tab" id="tab-pdf" role="tab" aria-selected="false" aria-controls="panel-pdf" data-tab="pdf">{{ t('detail.tab_pdf') }}</button>
+  </div>
+
+  <div class="tab-panel" id="panel-details" role="tabpanel" aria-labelledby="tab-details" data-panel="details">
+    {% if lines %}
+    <div class="table-wrap">
+      <table class="data-table line-table">
+        <thead>
+          <tr>
+            <th scope="col" class="num">{{ t('detail.col_no') }}</th>
+            <th scope="col">{{ t('detail.col_description') }}</th>
+            <th scope="col">{{ t('detail.col_sku') }}</th>
+            <th scope="col" class="num">{{ t('detail.col_quantity') }}</th>
+            <th scope="col">{{ t('detail.col_country') }}</th>
+            <th scope="col" class="num">{{ t('detail.col_shipping') }}</th>
+            <th scope="col" class="num">{{ t('common.amount') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+          <tr>
+            <td class="num muted-cell" data-label="{{ t('detail.col_no') }}">{{ line.line_no }}</td>
+            <td class="line-description" data-label="{{ t('detail.col_description') }}">{{ line.description }}</td>
+            <td class="muted-cell" data-label="{{ t('detail.col_sku') }}">{{ line.sku or '—' }}</td>
+            <td class="num" data-label="{{ t('detail.col_quantity') }}">{{ line.quantity if line.quantity is not none else '—' }}</td>
+            <td class="muted-cell" data-label="{{ t('detail.col_country') }}">{{ line.country or '—' }}</td>
+            <td class="num money" data-label="{{ t('detail.col_shipping') }}">{{ line.shipping_minor|money(bill.currency) if line.shipping_minor is not none else '—' }}</td>
+            <td class="num money" data-label="{{ t('common.amount') }}">{{ line.amount_minor|money(bill.currency) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="6" class="total-label">{{ t('common.total') }}</th>
+            <td class="num money total-amount">{{ bill.amount_minor|money(bill.currency) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-inline">{{ t('detail.no_lines') }}</p>
+    {% endif %}
+  </div>
+
+  <div class="tab-panel" id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" data-panel="pdf" hidden>
+    <div class="pdf-toolbar">
+      <span class="pdf-title">{{ bill.original_filename or t('detail.tab_pdf') }}</span>
+      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+    </div>
+    <iframe class="pdf-frame" src="/billing/{{ bill.id }}/file" title="{{ t('detail.pdf_preview') }}"></iframe>
+    <p class="pdf-fallback">{{ t('detail.pdf_fallback') }} <a class="link" href="/billing/{{ bill.id }}/file" target="_blank" rel="noopener">{{ t('detail.open_new_tab') }}</a> {{ t('common.or') }} {{ t('common.download_pdf') }}.</p>
+  </div>
+</section>
+{% endblock %}

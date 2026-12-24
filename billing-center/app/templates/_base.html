@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="{{ 'zh-CN' if lang == 'zh' else 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('billing.title') }}{% endblock %} · Globallyfulfill</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/img/favicon.png" type="image/png">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block body %}{% endblock %}
+<script>window.I18N = {{ i18n_js|tojson }};</script>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

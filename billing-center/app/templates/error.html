@@ -1,0 +1,15 @@
+{% extends "_base.html" %}
+{% block title %}{{ status_code }} · {{ title }}{% endblock %}
+{% block body_class %}error-page{% endblock %}
+{% block body %}
+<main class="error-wrap">
+  <div class="error-card">
+    {% set logo_height = 40 %}{% include "_logo.html" %}
+    <div class="error-lang">{% include "_lang_switch.html" %}</div>
+    <p class="eyebrow">{{ t('error.label', code=status_code) }}</p>
+    <h1>{{ title }}</h1>
+    <p class="error-text">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>
+  </div>
+</main>
+{% endblock %}

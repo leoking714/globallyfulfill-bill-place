@@ -1,0 +1,51 @@
+{% extends "_base.html" %}
+{% block title %}{{ t('admin.login.title') }}{% endblock %}
+{% block body_class %}admin-auth-page{% endblock %}
+{% block body %}
+<main class="admin-auth-wrap">
+  <div class="card admin-auth-card">
+    <div class="admin-auth-lang">{% include "_lang_switch.html" %}</div>
+    <div class="admin-auth-brand">
+      {% set logo_height = 44 %}{% include "_logo.html" %}
+    </div>
+    <p class="eyebrow">{{ t('admin.login.eyebrow') }}</p>
+    <h1>{{ t('admin.login.title') }}</h1>
+    <p class="auth-sub">{{ t('admin.login.sub') }}</p>
+
+    {% include "_flash.html" %}
+    {% if error %}
+    <div class="alert alert-error" role="alert" data-lock-message>
+      <span class="alert-icon" aria-hidden="true">!</span>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/admin/login" class="auth-form" data-login-form
+          {% if retry_after %}data-lock-seconds="{{ retry_after }}"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_form }}">
+      <input type="hidden" name="next" value="/admin/bills">
+      <div class="field">
+        <label for="email">{{ t('admin.login.email') }}</label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+               placeholder="you@globallyfulfill.com" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">{{ t('admin.login.password') }}</label>
+        <div class="input-affix">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="{{ t('admin.login.password_placeholder') }}" required>
+          <button type="button" class="affix-btn" data-toggle-password aria-label="{{ t('login.show_password') }}" aria-pressed="false">
+            <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            <span class="sr-only" data-password-label>{{ t('login.show_password') }}</span>
+          </button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit" data-submit-label="{{ t('admin.login.signing_in') }}">{{ t('admin.login.submit') }}</button>
+    </form>
+  </div>
+  <p class="auth-legal">{{ t('admin.login.legal') }}</p>
+</main>
+{% endblock %}

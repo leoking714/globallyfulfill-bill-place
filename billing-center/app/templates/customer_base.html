@@ -1,0 +1,45 @@
+{% extends "_base.html" %}
+{% block body_class %}customer-body{% endblock %}
+{% block body %}
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand-link" href="/billing" aria-label="Globallyfulfill Billing Center">
+      {% set logo_height = 42 %}{% include "_logo.html" %}
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-product">{{ t('billing.title') }}</span>
+    </a>
+    <div class="header-actions">
+      {% include "_lang_switch.html" %}
+      <a class="header-link" href="#help">{{ t('nav.help') }}</a>
+      <div class="account-menu" data-account-menu>
+        <button class="account-trigger" type="button" aria-expanded="false" aria-haspopup="true" data-account-trigger>
+          {{ t('nav.account') }}
+          <svg class="icon-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="account-popover" hidden data-account-popover>
+          <p class="account-email">{{ user.email }}</p>
+          {% if user.customer_no %}<p class="account-meta">{{ t('common.customer_no') }} {{ user.customer_no }}</p>{% endif %}
+          {% if user.role in ('admin', 'operator') %}<a class="menu-item" href="/admin/bills">{{ t('nav.console') }}</a>{% endif %}
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="menu-item" type="submit">{{ t('nav.sign_out') }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  {% include "_flash.html" %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer" id="help">
+  <p class="footer-help">{{ t('footer.help') }}</p>
+  <div class="footer-meta">
+    <span>© 2026 Globallyfulfill</span>
+    <span>{{ t('footer.private') }}</span>
+  </div>
+</footer>
+{% endblock %}

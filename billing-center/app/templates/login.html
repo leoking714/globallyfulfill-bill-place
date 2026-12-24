@@ -1,0 +1,87 @@
+{% extends "_base.html" %}
+{% block title %}{{ t('login.page_title') }}{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <section class="auth-brand">
+    <div class="auth-brand-logo">
+      {% set logo_height = 66 %}{% include "_logo.html" %}
+    </div>
+    <div class="auth-brand-copy">
+      <h1>{{ t('login.hero_title') }}</h1>
+      <p class="auth-lead">{{ t('login.hero_lead') }}</p>
+      <ul class="value-list">
+        <li>
+          <span class="value-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="9" fill="#FFF4E5"/><path d="M6 10.4l2.6 2.6L14.4 7" fill="none" stroke="#D96F0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          {{ t('login.point1') }}
+        </li>
+        <li>
+          <span class="value-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="9" fill="#FFF4E5"/><path d="M6 10.4l2.6 2.6L14.4 7" fill="none" stroke="#D96F0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          {{ t('login.point2') }}
+        </li>
+        <li>
+          <span class="value-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="9" fill="#FFF4E5"/><path d="M6 10.4l2.6 2.6L14.4 7" fill="none" stroke="#D96F0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          {{ t('login.point3') }}
+        </li>
+      </ul>
+    </div>
+    <p class="auth-brand-foot">billing.globallyfulfill.com</p>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-lang">{% include "_lang_switch.html" %}</div>
+    <div class="auth-card">
+      <p class="eyebrow">{{ t('login.eyebrow') }}</p>
+      <h2>{{ t('login.welcome') }}</h2>
+      <p class="auth-sub">{{ t('login.sub') }}</p>
+
+      {% include "_flash.html" %}
+      {% if error %}
+      <div class="alert alert-error" role="alert" data-lock-message>
+        <span class="alert-icon" aria-hidden="true">!</span>
+        <span>{{ error }}</span>
+      </div>
+      {% endif %}
+
+      <form method="post" action="/login" class="auth-form" data-login-form
+            {% if retry_after %}data-lock-seconds="{{ retry_after }}"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_form }}">
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="field">
+          <label for="email">{{ t('login.email_label') }}</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+                 placeholder="you@company.com" value="{{ email }}" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="password">{{ t('login.password_label') }}</label>
+          <div class="input-affix">
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                   placeholder="{{ t('login.password_placeholder') }}" required>
+            <button type="button" class="affix-btn" data-toggle-password
+                    aria-label="{{ t('login.show_password') }}" aria-pressed="false">
+              <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              </svg>
+              <span class="sr-only" data-password-label>{{ t('login.show_password') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit" data-submit-label="{{ t('login.signing_in') }}">{{ t('login.submit') }}</button>
+      </form>
+
+      <p class="auth-help">{{ t('login.help') }}</p>
+    </div>
+    <p class="auth-legal">{{ t('login.legal') }}</p>
+  </section>
+</main>
+{% endblock %}

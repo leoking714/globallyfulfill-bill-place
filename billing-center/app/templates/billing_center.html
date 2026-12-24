@@ -1,0 +1,138 @@
+{% extends "customer_base.html" %}
+{% block title %}{{ t('billing.title') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-copy">
+    <p class="eyebrow">{{ t('billing.eyebrow') }}</p>
+    <h1>{{ t('billing.title') }}</h1>
+    <p class="page-sub">{{ t('billing.subtitle') }}</p>
+  </div>
+  <span class="pill pill-customer">{{ t('common.customer_no') }} {{ user.customer_no }}</span>
+</div>
+
+<section class="stats-grid" aria-label="{{ t('billing.summary_aria') }}">
+  <div class="stat-card">
+    <p class="stat-label">{{ t('billing.latest_period') }}</p>
+    <p class="stat-value">
+      {%- if summary -%}
+      <span class="nowrap">{{ summary.period_start }}</span> – <span class="nowrap">{{ summary.period_end }}</span>
+      {%- else -%}—{%- endif -%}
+    </p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">{{ t('billing.latest_amount') }}</p>
+    <p class="stat-value money">{{ summary.amount_minor|money(summary.currency) if summary else '—' }}</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">{{ t('billing.bills_on_file') }}</p>
+    <p class="stat-value">{{ total }}</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{ t('billing.history') }}</h2>
+    <form class="year-filter" method="get" action="/billing">
+      <label class="sr-only" for="year">{{ t('billing.filter_year') }}</label>
+      <select id="year" name="year" data-autosubmit>
+        <option value="" {% if not year %}selected{% endif %}>{{ t('billing.all_years') }}</option>
+        {% for item in year_urls["items"] %}
+        <option value="{{ item.value }}" {% if year == item.value %}selected{% endif %}>{{ item.value }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button class="btn btn-secondary btn-sm" type="submit">{{ t('common.apply') }}</button></noscript>
+    </form>
+  </div>
+
+  {% if bills %}
+  <div class="table-wrap bill-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('billing.col_no') }}</th>
+          <th scope="col">{{ t('billing.col_period') }}</th>
+          <th scope="col">{{ t('billing.col_date') }}</th>
+          <th scope="col" class="num">{{ t('billing.col_amount') }}</th>
+          <th scope="col">{{ t('billing.col_version') }}</th>
+          <th scope="col" class="actions-col">{{ t('billing.col_actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td><span class="bill-no">{{ bill.bill_no }}</span></td>
+          <td>
+            <a class="table-primary" href="/billing/{{ bill.id }}">{{ bill|period }}</a>
+            {% if bill.previous_versions %}
+            <span class="subnote">{{ t('billing.previous_many' if bill.previous_versions > 1 else 'billing.previous_one', count=bill.previous_versions) }}</span>
+            {% endif %}
+          </td>
+          <td class="muted-cell">{{ bill.bill_date }}</td>
+          <td class="num money">{{ bill.amount_minor|money(bill.currency) }}</td>
+          <td>
+            {% if bill.id == latest_id %}
+            <span class="chip chip-latest">{{ t('billing.latest') }}</span>
+            {% else %}
+            <span class="version">v{{ bill.version }}</span>
+            {% endif %}
+          </td>
+          <td class="actions">
+            <a class="link" href="/billing/{{ bill.id }}">{{ t('common.view') }}</a>
+            <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bill-cards">
+    {% for bill in bills %}
+    <article class="bill-card">
+      <div class="bill-card-top">
+        <a class="bill-card-period" href="/billing/{{ bill.id }}">{{ bill|period }}</a>
+        {% if bill.id == latest_id %}<span class="chip chip-latest">{{ t('billing.latest') }}</span>{% else %}<span class="version">v{{ bill.version }}</span>{% endif %}
+      </div>
+      <p class="bill-card-no">{{ bill.bill_no }}</p>
+      <p class="bill-card-amount money">{{ bill.amount_minor|money(bill.currency) }}</p>
+      <p class="bill-card-date">{{ t('billing.bill_date_prefix', date=bill.bill_date) }}</p>
+      <div class="bill-card-actions">
+        <a class="link" href="/billing/{{ bill.id }}">{{ t('common.view') }}</a>
+        <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-foot">
+    <p class="table-count">{{ t('billing.showing_one' if total == 1 else 'billing.showing', start=offset + 1, end=offset + bills|length, total=total) }}</p>
+    <nav class="pager" aria-label="{{ t('common.pagination') }}">
+      {% if page > 1 %}
+      <a class="pager-btn" href="{{ page_url(page - 1) }}" rel="prev" aria-label="{{ t('common.prev_page') }}">‹</a>
+      {% else %}
+      <span class="pager-btn is-disabled" aria-hidden="true">‹</span>
+      {% endif %}
+      {% for number in range(1, pages + 1) %}
+      <a class="pager-btn {% if number == page %}is-current{% endif %}" href="{{ page_url(number) }}"
+         {% if number == page %}aria-current="page"{% endif %}>{{ number }}</a>
+      {% endfor %}
+      {% if page < pages %}
+      <a class="pager-btn" href="{{ page_url(page + 1) }}" rel="next" aria-label="{{ t('common.next_page') }}">›</a>
+      {% else %}
+      <span class="pager-btn is-disabled" aria-hidden="true">›</span>
+      {% endif %}
+    </nav>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="empty-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <rect x="10" y="14" width="44" height="38" rx="4" fill="none" stroke="#ADB6BE" stroke-width="2"/>
+      <path d="M10 26h44" stroke="#F08519" stroke-width="2"/>
+      <path d="M21 36h14M21 44h9" stroke="#ADB6BE" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <p class="empty-title">{{ t('billing.empty_title') }}</p>
+    <p class="empty-text">{{ t('billing.empty_text') }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

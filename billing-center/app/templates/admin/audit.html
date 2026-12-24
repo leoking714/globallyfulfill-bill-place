@@ -1,0 +1,87 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ t('admin.audit.title') }}{% endblock %}
+{% block content %}
+<div class="page-head admin-page-head">
+  <div class="page-head-copy">
+    <h1>{{ t('admin.audit.heading') }}</h1>
+    <p class="page-sub">{{ t('admin.audit.sub') }}</p>
+  </div>
+  <div class="segmented" role="group" aria-label="{{ t('admin.audit.window') }}">
+    <a class="segmented-item {% if days == '30' %}is-active{% endif %}" href="/admin/audit?days=30">{{ t('admin.audit.days30') }}</a>
+    <a class="segmented-item {% if days == '90' %}is-active{% endif %}" href="/admin/audit?days=90">{{ t('admin.audit.days90') }}</a>
+    <a class="segmented-item {% if days == 'all' %}is-active{% endif %}" href="/admin/audit?days=all">{{ t('admin.audit.all') }}</a>
+  </div>
+</div>
+
+<section class="card card-table">
+  <div class="card-head">
+    <h2>{{ t('admin.audit.download_logs') }}</h2>
+    <p class="card-hint">{{ t('admin.audit.download_hint') }}</p>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.audit.col_time') }}</th>
+          <th scope="col">{{ t('admin.audit.col_user') }}</th>
+          <th scope="col">{{ t('admin.audit.col_customer') }}</th>
+          <th scope="col">{{ t('admin.audit.col_period') }}</th>
+          <th scope="col">{{ t('admin.audit.col_action') }}</th>
+          <th scope="col">{{ t('admin.audit.col_ip') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in downloads %}
+        <tr>
+          <td class="muted-cell">{{ log.created_at|local_dt }}</td>
+          <td>{{ log.email }}</td>
+          <td>{{ log.customer_no }}</td>
+          <td>{{ log.period_start }} – {{ log.period_end }}</td>
+          <td><span class="chip {{ 'chip-published' if log.action == 'download' else 'chip-neutral' }}">{{ t('admin.audit.download') if log.action == 'download' else t('admin.audit.preview') }}</span></td>
+          <td class="muted-cell">{{ log.ip_address or '—' }}</td>
+        </tr>
+        {% endfor %}
+        {% if not downloads %}
+        <tr><td colspan="6"><div class="empty-inline">{{ t('admin.audit.empty_downloads') }}</div></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if show_audit %}
+<section class="card card-table">
+  <div class="card-head">
+    <h2>{{ t('admin.audit.audit_trail') }}</h2>
+    <p class="card-hint">{{ t('admin.audit.audit_hint') }}</p>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.audit.col_time') }}</th>
+          <th scope="col">{{ t('admin.audit.col_actor') }}</th>
+          <th scope="col">{{ t('admin.audit.col_action') }}</th>
+          <th scope="col">{{ t('admin.audit.col_target') }}</th>
+          <th scope="col">{{ t('admin.audit.col_detail') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in audits %}
+        <tr>
+          <td class="muted-cell">{{ entry.created_at|local_dt }}</td>
+          <td>{{ entry.email or t('admin.audit.system') }}</td>
+          <td><span class="version">{{ entry.action }}</span></td>
+          <td>{{ entry.target_id or '—' }}</td>
+          <td class="muted-cell detail-cell">{{ entry.detail_json or '—' }}</td>
+        </tr>
+        {% endfor %}
+        {% if not audits %}
+        <tr><td colspan="5"><div class="empty-inline">{{ t('admin.audit.empty_audit') }}</div></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

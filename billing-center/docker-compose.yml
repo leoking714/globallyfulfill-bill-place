@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gf-billing-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: billing_center
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: billing_local_password
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - billing_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d billing_center"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  billing_pgdata:

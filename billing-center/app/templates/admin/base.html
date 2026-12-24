@@ -1,0 +1,32 @@
+{% extends "_base.html" %}
+{% block body_class %}admin-body{% endblock %}
+{% block body %}
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="admin-brand">
+      {% set logo_height = 38 %}{% include "_logo.html" %}
+    </div>
+    <nav class="admin-nav" aria-label="{{ t('admin.nav.console') }}">
+      <a class="admin-nav-item {% if admin_nav == 'bills' %}is-active{% endif %}" href="/admin/bills">{{ t('admin.nav.bills') }}</a>
+      <a class="admin-nav-item {% if admin_nav == 'customers' %}is-active{% endif %}" href="/admin/customers">{{ t('admin.nav.customers') }}</a>
+      <a class="admin-nav-item {% if admin_nav == 'audit' %}is-active{% endif %}" href="/admin/audit">{{ t('admin.nav.logs') }}</a>
+      {% if user.role == 'admin' %}
+      <a class="admin-nav-item {% if admin_nav == 'operators' %}is-active{% endif %}" href="/admin/operators">{{ t('admin.nav.operators') }}</a>
+      {% endif %}
+    </nav>
+    <div class="admin-user">
+      {% include "_lang_switch.html" %}
+      <p class="admin-email" title="{{ user.email }}">{{ user.email }}</p>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="link-btn" type="submit">{{ t('admin.nav.sign_out') }}</button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    {% include "_flash.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

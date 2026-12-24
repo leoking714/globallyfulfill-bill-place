@@ -1,0 +1,140 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ t('admin.operators.title') }}{% endblock %}
+{% block content %}
+<div class="page-head admin-page-head">
+  <div class="page-head-copy">
+    <h1>{{ t('admin.operators.title') }}</h1>
+    <p class="page-sub">{{ t('admin.operators.sub') }}</p>
+  </div>
+</div>
+
+{% if error %}
+<div class="alert alert-error" role="alert">
+  <span class="alert-icon" aria-hidden="true">!</span>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
+
+{% if new_password %}
+<div class="alert alert-success" role="status">
+  <span class="alert-icon" aria-hidden="true">✓</span>
+  <span>{{ t('admin.customers.new_password_prefix') }} <strong>{{ new_password.email }}</strong>:
+    <code class="code">{{ new_password.password }}</code> {{ t('admin.customers.new_password_suffix') }}</span>
+</div>
+{% endif %}
+
+<section class="card card-padded">
+  <h2>{{ t('admin.operators.create') }}</h2>
+  <p class="card-hint">{{ t('admin.operators.hint') }}</p>
+  <form method="post" action="/admin/operators" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="operator_email">{{ t('admin.operators.email') }}</label>
+      <input id="operator_email" name="email" type="email" placeholder="ops@globallyfulfill.com" required value="{{ form.email or '' }}">
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label for="operator_password">{{ t('admin.operators.password') }}</label>
+        <button class="link" type="button" data-generate-password data-target="#operator_password">{{ t('admin.customers.generate') }}</button>
+      </div>
+      <input id="operator_password" name="password" type="text" minlength="8" placeholder="{{ t('admin.operators.password_placeholder') }}" required autocomplete="new-password">
+      <p class="field-hint">{{ t('admin.operators.password_hint') }}</p>
+    </div>
+    <div class="field">
+      <label>{{ t('admin.operators.customers') }}</label>
+      <div class="check-grid">
+        {% for customer in customers %}
+        <label class="check-item">
+          <input type="checkbox" name="customer_ids" value="{{ customer.id }}"
+                 {% if customer.id in selected %}checked{% endif %}>
+          <span>{{ customer.customer_no }} — {{ customer.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="field-hint">{{ t('admin.operators.customers_hint') }}</p>
+    </div>
+    <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.operators.create_submit') }}</button>
+  </form>
+</section>
+
+<section class="card card-table">
+  <div class="card-head">
+    <h2>{{ t('admin.operators.list') }}</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.operators.col_email') }}</th>
+          <th scope="col">{{ t('admin.operators.col_scope') }}</th>
+          <th scope="col">{{ t('admin.operators.col_status') }}</th>
+          <th scope="col" class="actions-col">{{ t('admin.operators.col_actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for operator in operators %}
+        <tr>
+          <td>
+            <span class="table-primary">{{ operator.email }}</span>
+            <span class="subnote">{{ t('admin.operators.count', count=operator.customer_count) }}</span>
+          </td>
+          <td>
+            <div class="chip-row">
+              {% for item in assignments.get(operator.id, []) %}
+              <span class="chip chip-neutral">{{ item.customer_no }}</span>
+              {% else %}
+              <span class="muted-cell">—</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>
+            <span class="chip chip-{{ 'published' if operator.is_active else 'void' }}">{{ t('admin.common.active') if operator.is_active else t('admin.common.disabled') }}</span>
+          </td>
+          <td class="actions">
+            <details class="access-details">
+              <summary class="link">{{ t('admin.operators.edit_access') }}</summary>
+              <div class="access-modal">
+                <div class="access-backdrop" data-close-access></div>
+                <form method="post" action="/admin/operators/{{ operator.id }}/access" class="check-form access-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <div class="access-head">
+                    <h3>{{ t('admin.operators.edit_access') }} · {{ operator.email }}</h3>
+                    <button class="icon-btn" type="button" data-close-access aria-label="{{ t('admin.common.close') }}">×</button>
+                  </div>
+                  <div class="check-grid">
+                    {% for customer in customers %}
+                    <label class="check-item">
+                      <input type="checkbox" name="customer_ids" value="{{ customer.id }}"
+                             {% if customer.id in assigned_ids.get(operator.id, []) %}checked{% endif %}>
+                      <span>{{ customer.customer_no }} — {{ customer.name }}</span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <div class="modal-actions">
+                    <button class="btn btn-secondary" type="button" data-close-access>{{ t('admin.common.cancel') }}</button>
+                    <button class="btn btn-primary" type="submit">{{ t('admin.operators.save_access') }}</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+            <form method="post" action="/admin/operators/{{ operator.id }}/reset-password"
+                  data-confirm="{{ t('admin.operators.reset_confirm', email=operator.email) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link" type="submit">{{ t('admin.operators.reset_password') }}</button>
+            </form>
+            <form method="post" action="/admin/operators/{{ operator.id }}/toggle"
+                  data-confirm="{{ t('admin.operators.disable_confirm', email=operator.email) if operator.is_active else t('admin.operators.enable_confirm', email=operator.email) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link {{ 'link-danger' if operator.is_active }}" type="submit">{{ t('admin.operators.disable') if operator.is_active else t('admin.operators.enable') }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not operators %}
+        <tr><td colspan="4"><div class="empty-inline">{{ t('admin.operators.empty') }}</div></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

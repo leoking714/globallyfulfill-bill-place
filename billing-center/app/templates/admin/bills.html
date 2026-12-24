@@ -1,0 +1,255 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ t('admin.bills.title') }}{% endblock %}
+
+{% macro line_row(line, tr) %}
+<div class="line-row">
+  <input class="input" name="line_description" placeholder="{{ tr('admin.bills.description') }}" value="{{ line.description or '' }}" aria-label="{{ tr('admin.bills.description') }}">
+  <input class="input" name="line_sku" placeholder="{{ tr('admin.bills.sku') }}" value="{{ line.sku or '' }}" aria-label="{{ tr('admin.bills.sku') }}">
+  <input class="input" name="line_quantity" inputmode="numeric" placeholder="{{ tr('admin.bills.qty') }}" value="{{ line.quantity or '' }}" aria-label="{{ tr('admin.bills.qty') }}">
+  <input class="input" name="line_country" placeholder="{{ tr('admin.bills.country') }}" value="{{ line.country or '' }}" aria-label="{{ tr('admin.bills.country') }}">
+  <input class="input" name="line_shipping" inputmode="decimal" placeholder="{{ tr('admin.bills.shipping') }}" value="{{ line.shipping or '' }}" aria-label="{{ tr('admin.bills.shipping') }}">
+  <input class="input" name="line_amount" inputmode="decimal" placeholder="{{ tr('common.amount') }}" value="{{ line.amount or '' }}" aria-label="{{ tr('common.amount') }}">
+  <button type="button" class="icon-btn line-remove" data-remove-line aria-label="{{ tr('admin.bills.remove_line') }}">×</button>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head admin-page-head">
+  <div class="page-head-copy">
+    <h1>{{ t('admin.bills.title') }}</h1>
+    <p class="page-sub">{{ t('admin.bills.sub') }}</p>
+  </div>
+  <button class="btn btn-primary" type="button" data-open-drawer>{{ t('admin.bills.publish') }}</button>
+</div>
+
+<form class="filter-bar" method="get" action="/admin/bills" aria-label="{{ t('admin.bills.filter_aria') }}">
+  <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.bills.search_placeholder') }}" aria-label="{{ t('admin.bills.filter_aria') }}">
+  <input class="input" type="date" name="bill_date" value="{{ bill_date }}" aria-label="{{ t('admin.bills.bill_date') }}">
+  <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
+    <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.bills.status_all') }}</option>
+    <option value="published" {% if status == 'published' %}selected{% endif %}>{{ t('admin.bills.published') }}</option>
+    <option value="void" {% if status == 'void' %}selected{% endif %}>{{ t('admin.bills.void') }}</option>
+  </select>
+  <button class="btn btn-secondary" type="submit">{{ t('admin.common.apply') }}</button>
+  <a class="link" href="/admin/bills">{{ t('admin.common.reset') }}</a>
+</form>
+
+<section class="card card-table">
+  <div class="table-wrap">
+    <table class="data-table admin-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.bills.col_no') }}</th>
+          <th scope="col">{{ t('admin.bills.col_customer') }}</th>
+          <th scope="col">{{ t('admin.bills.col_period') }}</th>
+          <th scope="col" class="num">{{ t('admin.bills.col_amount') }}</th>
+          <th scope="col">{{ t('admin.bills.col_version') }}</th>
+          <th scope="col">{{ t('admin.bills.col_status') }}</th>
+          <th scope="col">{{ t('admin.bills.col_published') }}</th>
+          <th scope="col" class="actions-col">{{ t('admin.bills.col_actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td><span class="bill-no">{{ bill.bill_no }}</span></td>
+          <td>
+            <span class="table-primary">{{ bill.customer_no }}</span>
+            <span class="subnote">{{ bill.customer_name }}</span>
+          </td>
+          <td>{{ bill|period }}</td>
+          <td class="num money">{{ bill.amount_minor|money(bill.currency) }}</td>
+          <td><span class="version">v{{ bill.version }}</span></td>
+          <td><span class="chip chip-{{ bill.status }}">{{ t('admin.bills.published') if bill.status == 'published' else t('admin.bills.void') }}</span></td>
+          <td class="muted-cell">{{ bill.published_at|local_dt }}</td>
+          <td class="actions">
+            <a class="link" href="/billing/{{ bill.id }}">{{ t('admin.bills.view') }}</a>
+            {% if bill.status == 'published' %}
+            <button class="link link-danger" type="button"
+                    data-void-bill
+                    data-bill-id="{{ bill.id }}"
+                    data-bill-label="{{ bill.customer_no }} · {{ bill|period }}">{{ t('admin.bills.void_action') }}</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not bills %}
+        <tr>
+          <td colspan="8"><div class="empty-inline">{{ t('admin.bills.empty') }}</div></td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-foot">
+    <p class="table-count">{{ t('admin.bills.showing_one' if total == 1 else 'admin.bills.showing', start=(page - 1) * page_size + 1 if total else 0, end=(page - 1) * page_size + bills|length, total=total) }}</p>
+    <nav class="pager" aria-label="{{ t('admin.common.pagination') }}">
+      {% if page > 1 %}
+      <a class="pager-btn" href="{{ page_url(page - 1) }}" rel="prev" aria-label="{{ t('admin.common.previous_page') }}">‹</a>
+      {% else %}
+      <span class="pager-btn is-disabled" aria-hidden="true">‹</span>
+      {% endif %}
+      {% for number in range(1, pages + 1) %}
+      <a class="pager-btn {% if number == page %}is-current{% endif %}" href="{{ page_url(number) }}"
+         {% if number == page %}aria-current="page"{% endif %}>{{ number }}</a>
+      {% endfor %}
+      {% if page < pages %}
+      <a class="pager-btn" href="{{ page_url(page + 1) }}" rel="next" aria-label="{{ t('admin.common.next_page') }}">›</a>
+      {% else %}
+      <span class="pager-btn is-disabled" aria-hidden="true">›</span>
+      {% endif %}
+    </nav>
+  </div>
+</section>
+
+<div class="overlay" data-overlay {% if not open_drawer %}hidden{% endif %}></div>
+<aside class="drawer" data-drawer {% if not open_drawer %}hidden{% endif %} role="dialog" aria-modal="true" aria-labelledby="publish-title">
+  <form method="post" action="/admin/bills/publish" enctype="multipart/form-data" class="drawer-form" data-publish-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow">{{ t('admin.bills.new_bill') }}</p>
+        <h2 id="publish-title">{{ t('admin.bills.publish_title') }}</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close-drawer aria-label="{{ t('admin.common.close') }}">×</button>
+    </div>
+
+    <div class="drawer-body">
+      {% if publish_error %}
+      <div class="alert alert-error" role="alert">
+        <span class="alert-icon" aria-hidden="true">!</span>
+        <span>{{ publish_error }}</span>
+      </div>
+      {% endif %}
+      <div class="form-grid">
+        <div class="field field-full">
+          <label for="customer_id">{{ t('admin.common.customer') }}</label>
+          <select id="customer_id" name="customer_id" required>
+            <option value="">{{ t('admin.bills.select_customer') }}</option>
+            {% for customer in customers %}
+            <option value="{{ customer.id }}" {% if form.customer_id|string == customer.id|string %}selected{% endif %}>{{ customer.customer_no }} — {{ customer.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="period_start">{{ t('admin.bills.period_start') }}</label>
+          <input id="period_start" name="period_start" type="date" value="{{ form.period_start or '' }}" required>
+        </div>
+        <div class="field">
+          <label for="period_end">{{ t('admin.bills.period_end') }}</label>
+          <input id="period_end" name="period_end" type="date" value="{{ form.period_end or '' }}" required>
+        </div>
+
+        <div class="field">
+          <label for="bill_date">{{ t('admin.bills.bill_date') }}</label>
+          <input id="bill_date" name="bill_date" type="date" max="{{ today }}" value="{{ form.bill_date or today }}" required>
+        </div>
+        <div class="field">
+          <label for="version">{{ t('admin.common.version') }}</label>
+          <input id="version" name="version" inputmode="numeric" placeholder="{{ t('admin.bills.auto_version') }}" value="{{ form.version or '' }}">
+          <p class="field-hint">{{ t('admin.bills.version_hint') }}</p>
+        </div>
+
+        <div class="field">
+          <label for="amount">{{ t('admin.common.amount') }}</label>
+          <input id="amount" name="amount" inputmode="decimal" placeholder="0.00" value="{{ form.amount or '' }}" required>
+        </div>
+        <div class="field">
+          <label for="currency">{{ t('admin.bills.currency') }}</label>
+          <input id="currency" name="currency" maxlength="3" value="{{ form.currency or 'USD' }}" required>
+        </div>
+
+        <div class="field field-full">
+          <label for="notes">{{ t('admin.bills.notes') }}</label>
+          <textarea id="notes" name="notes" rows="2" placeholder="{{ t('admin.bills.notes_placeholder') }}">{{ form.notes or '' }}</textarea>
+        </div>
+      </div>
+
+      <div class="field field-full">
+        <label for="pdf-input">{{ t('admin.bills.pdf_label') }}</label>
+        <label class="upload-zone" data-upload-zone data-max-mb="{{ max_upload_mb }}">
+          <input id="pdf-input" type="file" name="pdf" accept="application/pdf" data-upload-input hidden>
+          <svg class="upload-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <path d="M16 22V8m0 0-5.5 5.5M16 8l5.5 5.5" fill="none" stroke="#F08519" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 21v3a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-3" fill="none" stroke="#F08519" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="upload-text"><strong>{{ t('admin.bills.upload_strong') }}</strong> {{ t('admin.bills.upload_text') }}</span>
+          <span class="upload-meta">{{ t('admin.bills.upload_meta', mb=max_upload_mb) }}</span>
+          <span class="upload-file" data-upload-file hidden></span>
+        </label>
+      </div>
+
+      <div class="line-editor" data-line-editor>
+        <div class="line-editor-head">
+          <div>
+            <h3>{{ t('admin.bills.lines') }}</h3>
+            <p class="field-hint">{{ t('admin.bills.lines_hint') }}</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-line>{{ t('admin.bills.add_line') }}</button>
+        </div>
+        <div class="line-scroll">
+          <div class="line-head" aria-hidden="true">
+            <span>{{ t('admin.bills.description') }}</span><span>{{ t('admin.bills.sku') }}</span><span>{{ t('admin.bills.qty') }}</span><span>{{ t('admin.bills.country') }}</span><span>{{ t('admin.bills.shipping') }}</span><span>{{ t('common.amount') }}</span><span></span>
+          </div>
+          <div class="line-rows" data-line-rows>
+            {% for line in lines %}{{ line_row(line, t) }}{% endfor %}
+          </div>
+        </div>
+        <p class="line-hint">{{ t('admin.bills.line_total') }} <strong data-line-total>—</strong></p>
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <p class="field-hint">{{ t('admin.bills.foot_hint') }}</p>
+      <div class="drawer-actions">
+        <button class="btn btn-secondary" type="button" data-close-drawer>{{ t('admin.common.cancel') }}</button>
+        <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.bills.publishing') }}">{{ t('admin.bills.submit') }}</button>
+      </div>
+    </div>
+  </form>
+</aside>
+
+<template id="line-row-template">
+  <div class="line-row">
+    <input class="input" name="line_description" placeholder="{{ t('admin.bills.description') }}" aria-label="{{ t('admin.bills.description') }}">
+    <input class="input" name="line_sku" placeholder="{{ t('admin.bills.sku') }}" aria-label="{{ t('admin.bills.sku') }}">
+    <input class="input" name="line_quantity" inputmode="numeric" placeholder="{{ t('admin.bills.qty') }}" aria-label="{{ t('admin.bills.qty') }}">
+    <input class="input" name="line_country" placeholder="{{ t('admin.bills.country') }}" aria-label="{{ t('admin.bills.country') }}">
+    <input class="input" name="line_shipping" inputmode="decimal" placeholder="{{ t('admin.bills.shipping') }}" aria-label="{{ t('admin.bills.shipping') }}">
+    <input class="input" name="line_amount" inputmode="decimal" placeholder="{{ t('common.amount') }}" aria-label="{{ t('common.amount') }}">
+    <button type="button" class="icon-btn line-remove" data-remove-line aria-label="{{ t('admin.bills.remove_line') }}">×</button>
+  </div>
+</template>
+
+<div class="modal-root" data-void-modal hidden>
+  <div class="overlay is-static" data-close-void></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="void-title">
+    <h2 id="void-title">{{ t('admin.bills.void_title') }}</h2>
+    <p>{{ t('admin.bills.void_body_prefix') }} <strong data-void-label>{{ t('admin.bills.void_body_this') }}</strong>{{ t('admin.bills.void_body_suffix') }}</p>
+    <form method="post" data-void-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="void-reason">{{ t('admin.bills.void_reason') }}</label>
+        <textarea id="void-reason" name="reason" rows="3" minlength="3" required placeholder="{{ t('admin.bills.void_placeholder') }}"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button" data-close-void>{{ t('admin.common.cancel') }}</button>
+        <button class="btn btn-danger" type="submit">{{ t('admin.bills.void_submit') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-root" data-error-modal role="dialog" aria-modal="true" aria-labelledby="pdf-error-title" {% if not upload_error %}hidden{% endif %}>
+  <div class="overlay is-static" data-close-error></div>
+  <div class="modal">
+    <h2 id="pdf-error-title">{{ t('admin.bills.pdf_error_title') }}</h2>
+    <p data-error-text>{{ upload_error or '' }}</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" type="button" data-close-error>{{ t('admin.bills.ok') }}</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
