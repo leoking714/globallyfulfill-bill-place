@@ -5,7 +5,7 @@
 ## 目录
 
 - [`billing-center/`](billing-center/)：可运行的客户账单门户（FastAPI + Jinja2 + PostgreSQL），含代码、模板、静态资源和测试。
-- [`交付文档/`](交付文档/)：产品/实现设计文档与 2026-12-24 任务进度报告（docx + pdf）。
+- [`交付文档/`](交付文档/)：最新实现版设计文档 v1.3 与 2026-12-24 任务进度报告（docx + pdf）；旧版 v1.0–v1.2 已清理。
 - [`billing-center/REVIEW_FIXES_2026-12-24.md`](billing-center/REVIEW_FIXES_2026-12-24.md)：下一轮开发待修问题与验收标准。
 - [`billing-center/UPLOAD_PARSE_SPEC_2026-12-24.md`](billing-center/UPLOAD_PARSE_SPEC_2026-12-24.md)：上传账单 PDF 自动预填 V1 规格（仅 pdfplumber 规则解析，不用 AI；暂不做 n8n 直传）。
 
