@@ -1,3 +1,6 @@
+
+
+<!-- altare auto-deploy test 2026-12-25 -->
 # Globallyfulfill 客户账单门户
 
 当前进度快照：2026-12-24。
