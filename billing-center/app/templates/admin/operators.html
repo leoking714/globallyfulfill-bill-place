@@ -6,6 +6,7 @@
     <h1>{{ t('admin.operators.title') }}</h1>
     <p class="page-sub">{{ t('admin.operators.sub') }}</p>
   </div>
+  <a class="btn btn-primary" href="{{ view_urls.create }}" data-open-create-modal="operator">+ {{ t('admin.operators.create') }}</a>
 </div>
 
 {% if error %}
@@ -23,14 +24,39 @@
 </div>
 {% endif %}
 
-<section class="card card-padded">
-  <h2>{{ t('admin.operators.create') }}</h2>
-  <p class="card-hint">{{ t('admin.operators.hint') }}</p>
+<form class="filter-bar" method="get" action="/admin/operators" aria-label="{{ t('admin.operators.search_placeholder') }}">
+  <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.operators.search_placeholder') }}" aria-label="{{ t('admin.operators.search_placeholder') }}">
+  <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
+    <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.common.status_all') }}</option>
+    <option value="active" {% if status == 'active' %}selected{% endif %}>{{ t('admin.common.active') }}</option>
+    <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>{{ t('admin.common.disabled') }}</option>
+  </select>
+  <button class="btn btn-secondary" type="submit">{{ t('admin.common.apply') }}</button>
+  <a class="link" href="/admin/operators">{{ t('admin.common.reset') }}</a>
+</form>
+
+<div class="modal-root create-modal-root" data-create-modal="operator" {% if view != 'create' %}hidden{% endif %}>
+  <div class="overlay is-static" data-close-create-modal></div>
+  <div class="modal create-modal" role="dialog" aria-modal="true" aria-labelledby="create-operator-title" tabindex="-1">
+    <div class="create-modal-head">
+      <div>
+        <p class="eyebrow">{{ t('admin.common.new_item') }}</p>
+        <h2 id="create-operator-title">{{ t('admin.operators.create') }}</h2>
+        <p class="page-sub">{{ t('admin.operators.hint') }}</p>
+      </div>
+      <a class="icon-btn" href="{{ view_urls.list }}" data-close-create-modal aria-label="{{ t('admin.common.close') }}">×</a>
+    </div>
   <form method="post" action="/admin/operators" class="stack-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
       <label for="operator_email">{{ t('admin.operators.email') }}</label>
-      <input id="operator_email" name="email" type="email" placeholder="ops@globallyfulfill.com" required value="{{ form.email or '' }}">
+      <div class="account-input-group">
+        <input id="operator_email" name="email" type="text" placeholder="operations" maxlength="100" required value="{{ form.email or '' }}" autocomplete="off">
+        <select class="account-suffix" name="email_suffix" aria-label="{{ t('admin.common.account_suffix') }}">
+          <option value="none" {% if form.email_suffix == 'none' %}selected{% endif %}>{{ t('admin.common.no_suffix') }}</option>
+          <option value="@globallyfulfill.com" {% if form.email_suffix|default('@globallyfulfill.com') == '@globallyfulfill.com' %}selected{% endif %}>@globallyfulfill.com</option>
+        </select>
+      </div>
     </div>
     <div class="field">
       <div class="label-row">
@@ -53,9 +79,13 @@
       </div>
       <p class="field-hint">{{ t('admin.operators.customers_hint') }}</p>
     </div>
-    <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.operators.create_submit') }}</button>
+    <div class="modal-actions">
+      <a class="btn btn-secondary" href="{{ view_urls.list }}" data-close-create-modal>{{ t('admin.common.cancel') }}</a>
+      <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.operators.create_submit') }}</button>
+    </div>
   </form>
-</section>
+  </div>
+</div>
 
 <section class="card card-table">
   <div class="card-head">
@@ -117,15 +147,20 @@
                 </form>
               </div>
             </details>
+            <form method="post" action="/admin/operators/{{ operator.id }}/toggle"
+                  data-confirm="{{ t('admin.operators.disable_confirm', email=operator.email) if operator.is_active else t('admin.operators.enable_confirm', email=operator.email) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link" type="submit">{{ t('admin.operators.disable') if operator.is_active else t('admin.operators.enable') }}</button>
+            </form>
             <form method="post" action="/admin/operators/{{ operator.id }}/reset-password"
                   data-confirm="{{ t('admin.operators.reset_confirm', email=operator.email) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <button class="link" type="submit">{{ t('admin.operators.reset_password') }}</button>
             </form>
-            <form method="post" action="/admin/operators/{{ operator.id }}/toggle"
-                  data-confirm="{{ t('admin.operators.disable_confirm', email=operator.email) if operator.is_active else t('admin.operators.enable_confirm', email=operator.email) }}">
+            <form method="post" action="/admin/operators/{{ operator.id }}/delete"
+                  data-danger data-confirm="{{ t('admin.operators.delete_confirm', email=operator.email) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button class="link {{ 'link-danger' if operator.is_active }}" type="submit">{{ t('admin.operators.disable') if operator.is_active else t('admin.operators.enable') }}</button>
+              <button class="link link-danger" type="submit">{{ t('admin.common.delete') }}</button>
             </form>
           </td>
         </tr>

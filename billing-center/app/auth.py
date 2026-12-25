@@ -17,10 +17,13 @@ LOGIN_MAX_FAILURES = 5
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else ""
+    """Trust forwarding headers only when the direct peer is a configured proxy."""
+    peer = request.client.host if request.client else ""
+    if peer in config.TRUSTED_PROXY_IPS:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return peer
 
 
 def _iso(moment: datetime) -> str:
@@ -49,9 +52,10 @@ def delete_session(conn: Connection, session_id: Optional[str]) -> None:
     conn.commit()
 
 
-def revoke_user_sessions(conn: Connection, user_id: int) -> None:
+def revoke_user_sessions(conn: Connection, user_id: int, *, commit: bool = True) -> None:
     conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def current_user(conn: Connection, request: Request):
@@ -62,11 +66,12 @@ def current_user(conn: Connection, request: Request):
     row = conn.execute(
         "SELECT s.id AS session_id, s.csrf_token, s.expires_at,"
         "       u.id AS user_id, u.email, u.role, u.customer_id, u.is_active AS user_active,"
-        "       c.customer_no, c.name AS customer_name, c.is_active AS customer_active"
+        "       c.customer_no, c.name AS customer_name, c.is_active AS customer_active,"
+        "       c.deleted_at AS customer_deleted_at"
         "  FROM sessions s"
         "  JOIN users u ON u.id = s.user_id"
         "  LEFT JOIN customers c ON c.id = u.customer_id"
-        " WHERE s.id = %s",
+        " WHERE s.id = %s AND u.deleted_at IS NULL",
         (session_id,),
     ).fetchone()
     if row is None:
@@ -77,7 +82,8 @@ def current_user(conn: Connection, request: Request):
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
     if expires_at < now or not row["user_active"] or (
-        row["role"] == "customer" and not row["customer_active"]
+        row["role"] == "customer"
+        and (not row["customer_active"] or row["customer_deleted_at"] is not None)
     ):
         delete_session(conn, session_id)
         return None
@@ -169,6 +175,8 @@ def log_audit(
     target_type: Optional[str] = None,
     target_id: Optional[str] = None,
     detail: Optional[dict] = None,
+    *,
+    commit: bool = True,
 ) -> None:
     conn.execute(
         "INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, detail_json, created_at)"
@@ -182,4 +190,5 @@ def log_audit(
             now_iso(),
         ),
     )
-    conn.commit()
+    if commit:
+        conn.commit()

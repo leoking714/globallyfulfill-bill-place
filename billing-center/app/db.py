@@ -19,7 +19,8 @@ SCHEMA_STATEMENTS = [
         customer_no TEXT NOT NULL UNIQUE,
         name        TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        created_at  TEXT NOT NULL
+        created_at  TEXT NOT NULL,
+        deleted_at  TEXT
     )
     """,
     """
@@ -31,7 +32,8 @@ SCHEMA_STATEMENTS = [
         customer_id   BIGINT REFERENCES customers(id),
         is_active     INTEGER NOT NULL DEFAULT 1,
         last_login_at TEXT,
-        created_at    TEXT NOT NULL
+        created_at    TEXT NOT NULL,
+        deleted_at    TEXT
     )
     """,
     """
@@ -43,6 +45,12 @@ SCHEMA_STATEMENTS = [
         ALTER TABLE users ADD CONSTRAINT users_role_check
             CHECK (role IN ('customer', 'admin', 'operator'));
     END $$;
+    """,
+    """
+    ALTER TABLE customers ADD COLUMN IF NOT EXISTS deleted_at TEXT
+    """,
+    """
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TEXT
     """,
     """
     CREATE TABLE IF NOT EXISTS operator_customers (
@@ -62,8 +70,8 @@ SCHEMA_STATEMENTS = [
         period_start      TEXT NOT NULL,
         period_end        TEXT NOT NULL,
         bill_date         TEXT NOT NULL,
-        amount_minor      BIGINT NOT NULL,
-        currency          TEXT NOT NULL,
+        amount_minor      BIGINT,
+        currency          TEXT,
         version           INTEGER NOT NULL,
         status            TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'void')),
         void_reason       TEXT,
@@ -71,6 +79,8 @@ SCHEMA_STATEMENTS = [
         file_sha256       TEXT NOT NULL,
         file_size         BIGINT NOT NULL,
         original_filename TEXT,
+        display_title     TEXT,
+        file_type         TEXT NOT NULL DEFAULT 'pdf' CHECK (file_type IN ('pdf', 'xlsx')),
         notes             TEXT,
         created_by        BIGINT REFERENCES users(id),
         created_at        TEXT NOT NULL,
@@ -78,6 +88,27 @@ SCHEMA_STATEMENTS = [
         voided_at         TEXT,
         UNIQUE (customer_id, period_start, period_end, version)
     )
+    """,
+    """
+    ALTER TABLE bills ALTER COLUMN amount_minor DROP NOT NULL
+    """,
+    """
+    ALTER TABLE bills ALTER COLUMN currency DROP NOT NULL
+    """,
+    """
+    ALTER TABLE bills ADD COLUMN IF NOT EXISTS display_title TEXT
+    """,
+    """
+    ALTER TABLE bills ADD COLUMN IF NOT EXISTS file_type TEXT NOT NULL DEFAULT 'pdf'
+    """,
+    """
+    DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bills_file_type_check') THEN
+            ALTER TABLE bills ADD CONSTRAINT bills_file_type_check
+                CHECK (file_type IN ('pdf', 'xlsx'));
+        END IF;
+    END $$;
     """,
     """
     DO $$

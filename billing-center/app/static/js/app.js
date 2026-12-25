@@ -163,16 +163,285 @@
     });
   }
 
+  /* ---------------------------------------------------- custom file tooltip */
+  var fileNameTooltip = document.getElementById("file-name-tooltip");
+  var fileNameTooltipTimer = null;
+
+  function hideFileNameTooltip() {
+    if (!fileNameTooltip) return;
+    fileNameTooltip.classList.remove("is-visible");
+    window.clearTimeout(fileNameTooltipTimer);
+    fileNameTooltipTimer = window.setTimeout(function () {
+      fileNameTooltip.hidden = true;
+    }, 140);
+  }
+
+  function showFileNameTooltip(element) {
+    if (!fileNameTooltip) return;
+    var text = element.getAttribute("data-full-name");
+    if (!text) return;
+    window.clearTimeout(fileNameTooltipTimer);
+    fileNameTooltip.textContent = text;
+    fileNameTooltip.hidden = false;
+    fileNameTooltip.style.left = "0px";
+    fileNameTooltip.style.top = "0px";
+    var rect = element.getBoundingClientRect();
+    var tooltipRect = fileNameTooltip.getBoundingClientRect();
+    var margin = 12;
+    var left = Math.max(margin, Math.min(rect.left, window.innerWidth - tooltipRect.width - margin));
+    var top = rect.bottom + 8;
+    if (top + tooltipRect.height > window.innerHeight - margin) {
+      top = rect.top - tooltipRect.height - 8;
+    }
+    fileNameTooltip.style.left = left + "px";
+    fileNameTooltip.style.top = Math.max(margin, top) + "px";
+    fileNameTooltip.classList.add("is-visible");
+  }
+
+  if (fileNameTooltip) {
+    document.querySelectorAll("[data-full-name]").forEach(function (element) {
+      element.addEventListener("mouseenter", function () {
+        showFileNameTooltip(element);
+      });
+      element.addEventListener("focus", function () {
+        showFileNameTooltip(element);
+      });
+      element.addEventListener("mouseleave", hideFileNameTooltip);
+      element.addEventListener("blur", hideFileNameTooltip);
+    });
+    document.addEventListener("scroll", hideFileNameTooltip, true);
+    window.addEventListener("resize", hideFileNameTooltip);
+  }
+
+  /* ------------------------------------------------------- create modals */
+  var activeCreateModal = null;
+  var createModalLastFocused = null;
+  var createModalPreviousOverflow = "";
+
+  function closeCreateModal(restoreFocus) {
+    if (!activeCreateModal) return;
+    activeCreateModal.hidden = true;
+    document.body.style.overflow = createModalPreviousOverflow;
+    activeCreateModal = null;
+    if (restoreFocus && createModalLastFocused && createModalLastFocused.focus) {
+      createModalLastFocused.focus();
+    }
+  }
+
+  function openCreateModal(name) {
+    var modal = document.querySelector('[data-create-modal="' + name + '"]');
+    if (!modal) return;
+    closeCreateModal(false);
+    activeCreateModal = modal;
+    createModalLastFocused = document.activeElement;
+    createModalPreviousOverflow = document.body.style.overflow;
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    window.setTimeout(function () {
+      if (activeCreateModal !== modal) return;
+      var first = modal.querySelector("input:not([type='hidden']), select, textarea");
+      if (first) first.focus();
+    }, 80);
+  }
+
+  document.querySelectorAll("[data-open-create-modal]").forEach(function (button) {
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+      openCreateModal(button.getAttribute("data-open-create-modal"));
+    });
+  });
+  document.querySelectorAll("[data-close-create-modal]").forEach(function (button) {
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+      closeCreateModal(true);
+    });
+  });
+  document.addEventListener("keydown", function (event) {
+    if (!activeCreateModal) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCreateModal(true);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    var controls = Array.prototype.filter.call(
+      activeCreateModal.querySelectorAll("button, [href], input, select, textarea"),
+      function (element) {
+        return !element.disabled && element.getClientRects().length > 0;
+      }
+    );
+    if (!controls.length) return;
+    var first = controls[0];
+    var last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  document.querySelectorAll("[data-create-modal]").forEach(function (modal) {
+    if (modal.hidden) return;
+    activeCreateModal = modal;
+    createModalPreviousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.setTimeout(function () {
+      var first = modal.querySelector("input:not([type='hidden']), select, textarea");
+      if (first) first.focus();
+    }, 80);
+  });
+
+  /* ------------------------------------------------------ flash auto-dismiss */
+  document.querySelectorAll("[data-flash]").forEach(function (alert) {
+    var delay = parseInt(alert.getAttribute("data-dismiss-after") || "30000", 10);
+    window.setTimeout(function () {
+      if (!alert.isConnected) return;
+      var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      alert.classList.add("is-leaving");
+      alert.setAttribute("aria-hidden", "true");
+      window.setTimeout(function () {
+        if (!alert.isConnected) return;
+        var stack = alert.closest(".flash-stack");
+        alert.remove();
+        if (stack && !stack.querySelector("[data-flash]")) stack.remove();
+      }, reduceMotion ? 0 : 1500);
+    }, isNaN(delay) ? 30000 : delay);
+  });
+
+  /* ------------------------------------------------------ confirmation modal */
+  var confirmModal = document.querySelector("[data-confirm-modal]");
+  var pendingConfirmForm = null;
+  var confirmLastFocused = null;
+  var confirmPreviousOverflow = "";
+  var confirmedForms = new WeakSet();
+  var confirmCountdownTimer = null;
+
+  function closeConfirm(restoreFocus) {
+    if (!confirmModal) return;
+    window.clearInterval(confirmCountdownTimer);
+    confirmModal.hidden = true;
+    document.body.style.overflow = confirmPreviousOverflow;
+    pendingConfirmForm = null;
+    if (restoreFocus && confirmLastFocused && confirmLastFocused.focus) {
+      confirmLastFocused.focus();
+    }
+  }
+
+  function openConfirm(form) {
+    if (!confirmModal) return;
+    var message = confirmModal.querySelector("[data-confirm-message]");
+    var accept = confirmModal.querySelector("[data-confirm-accept]");
+    var submit = form.querySelector("button[type='submit']");
+    var danger = form.hasAttribute("data-danger");
+    var title = document.getElementById("confirm-modal-title");
+    var dangerNote = confirmModal.querySelector("[data-confirm-danger-note]");
+    if (message) message.textContent = form.getAttribute("data-confirm") || "";
+    if (title) {
+      title.textContent = danger ? (labels.dangerTitle || "High-risk operation") : (title.getAttribute("data-default-title") || title.textContent);
+      title.setAttribute("data-default-title", title.getAttribute("data-default-title") || "Confirm action");
+    }
+    confirmModal.classList.toggle("is-danger", danger);
+    if (dangerNote) dangerNote.hidden = !danger;
+    if (accept) {
+      var defaultLabel = accept.getAttribute("data-default-label") || accept.textContent;
+      accept.setAttribute("data-default-label", defaultLabel);
+      var readyLabel = submit && submit.textContent.trim() ? submit.textContent.trim() : defaultLabel;
+      accept.setAttribute("data-ready-label", readyLabel);
+      accept.textContent = readyLabel;
+      accept.classList.toggle("btn-danger", !!(submit && submit.classList.contains("link-danger")));
+      accept.classList.toggle("btn-primary", !(submit && submit.classList.contains("link-danger")));
+      accept.disabled = false;
+    }
+    window.clearInterval(confirmCountdownTimer);
+    if (danger && accept) {
+      var remaining = 3;
+      accept.disabled = true;
+      var updateCountdown = function () {
+        accept.textContent = (labels.dangerCountdown || "Confirm in {seconds}s").replace("{seconds}", String(remaining));
+      };
+      updateCountdown();
+      confirmCountdownTimer = window.setInterval(function () {
+        remaining -= 1;
+        if (remaining > 0) {
+          updateCountdown();
+          return;
+        }
+        window.clearInterval(confirmCountdownTimer);
+        accept.disabled = false;
+        accept.textContent = readyLabel;
+      }, 1000);
+    }
+    pendingConfirmForm = form;
+    confirmLastFocused = document.activeElement;
+    confirmPreviousOverflow = document.body.style.overflow;
+    confirmModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    var focusTarget = accept && !accept.disabled ? accept : confirmModal.querySelector("[data-confirm-cancel]");
+    if (focusTarget) focusTarget.focus();
+  }
+
+  if (confirmModal) {
+    confirmModal.querySelectorAll("[data-confirm-cancel]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        closeConfirm(true);
+      });
+    });
+    var accept = confirmModal.querySelector("[data-confirm-accept]");
+    if (accept) {
+      accept.addEventListener("click", function () {
+        if (!pendingConfirmForm || accept.disabled) return;
+        var form = pendingConfirmForm;
+        window.clearInterval(confirmCountdownTimer);
+        accept.disabled = true;
+        confirmedForms.add(form);
+        closeConfirm(false);
+        if (form.requestSubmit) {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      });
+    }
+    document.addEventListener("keydown", function (event) {
+      if (confirmModal.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeConfirm(true);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      var controls = confirmModal.querySelectorAll("button[data-confirm-cancel], [data-confirm-accept]");
+      if (!controls.length) return;
+      var first = controls[0];
+      var last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
+  var requestLoading = document.querySelector("[data-request-loading]");
+  window.addEventListener("pageshow", function () {
+    if (requestLoading) requestLoading.hidden = true;
+  });
+
   /* --------------------------------------------------- submit button states */
   document.querySelectorAll("form").forEach(function (form) {
     form.addEventListener("submit", function (event) {
-      if (form.matches("[data-confirm]")) {
+      if (form.matches("[data-confirm]") && !confirmedForms.has(form)) {
         var question = form.getAttribute("data-confirm");
-        if (question && !window.confirm(question)) {
+        if (question && confirmModal) {
           event.preventDefault();
+          openConfirm(form);
           return;
         }
       }
+      if (form.matches("[data-confirm]")) confirmedForms.delete(form);
       var submit = form.querySelector("button[type='submit']");
       if (!submit || submit.disabled) return;
       var label = submit.getAttribute("data-submit-label");
@@ -183,7 +452,13 @@
       submit.disabled = true;
       submit.classList.add("is-loading");
       window.setTimeout(function () {
+        if (requestLoading && submit.isConnected && submit.disabled) {
+          requestLoading.hidden = false;
+        }
+      }, 180);
+      window.setTimeout(function () {
         if (!submit.isConnected) return;
+        if (requestLoading) requestLoading.hidden = true;
         submit.disabled = false;
         submit.classList.remove("is-loading");
         if (submit.dataset.originalText) submit.textContent = submit.dataset.originalText;
@@ -264,6 +539,11 @@
 
   function closeDrawer() {
     if (!drawer || !overlay) return;
+    var billListLink = document.querySelector("[data-bill-list-link]");
+    if (billListLink && /(?:[?&])view=publish(?:&|$)/.test(window.location.search)) {
+      window.location.href = billListLink.href;
+      return;
+    }
     drawer.hidden = true;
     overlay.hidden = true;
     document.body.style.overflow = "";
@@ -302,7 +582,8 @@
         fileLabel.textContent = file.name + " · " + (file.size / 1048576).toFixed(1) + " MB";
       }
       var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-      if (!isPdf) {
+      var isXlsx = file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || /\.xlsx$/i.test(file.name);
+      if (!isPdf && !isXlsx) {
         if (fileLabel) {
           fileLabel.hidden = true;
           fileLabel.textContent = "";

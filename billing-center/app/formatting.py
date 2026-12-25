@@ -1,8 +1,9 @@
 """Display formatting shared by templates and admin pages."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from . import config
 
@@ -14,7 +15,8 @@ def money(amount_minor: Optional[int], currency: str) -> str:
     sign = "−" if amount_minor < 0 else ""
     absolute = abs(int(amount_minor))
     whole, cents = divmod(absolute, 100)
-    return "{}{} {:,}.{:02d}".format(sign, (currency or "").strip().upper(), whole, cents)
+    unit = (currency or "").strip().upper()
+    return "{}{}{:,}.{:02d}".format(sign, unit + " " if unit else "", whole, cents)
 
 
 def money_plain(amount_minor: Optional[int]) -> str:
@@ -28,6 +30,8 @@ def money_plain(amount_minor: Optional[int]) -> str:
 
 
 def period_label(period_start: str, period_end: str) -> str:
+    if period_start == period_end:
+        return period_start
     return "{} – {}".format(period_start, period_end)
 
 
@@ -57,8 +61,11 @@ def local_datetime(value: Optional[str], with_seconds: bool = False) -> str:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return value
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    localized = parsed.astimezone(ZoneInfo(config.BUSINESS_TIMEZONE))
     fmt = "%Y-%m-%d %H:%M:%S" if with_seconds else "%Y-%m-%d %H:%M"
-    return parsed.strftime(fmt)
+    return localized.strftime(fmt)
 
 
 def today_in_business_tz() -> str:

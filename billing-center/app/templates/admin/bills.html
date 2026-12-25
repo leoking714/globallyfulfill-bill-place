@@ -1,30 +1,22 @@
 {% extends "admin/base.html" %}
 {% block title %}{{ t('admin.bills.title') }}{% endblock %}
 
-{% macro line_row(line, tr) %}
-<div class="line-row">
-  <input class="input" name="line_description" placeholder="{{ tr('admin.bills.description') }}" value="{{ line.description or '' }}" aria-label="{{ tr('admin.bills.description') }}">
-  <input class="input" name="line_sku" placeholder="{{ tr('admin.bills.sku') }}" value="{{ line.sku or '' }}" aria-label="{{ tr('admin.bills.sku') }}">
-  <input class="input" name="line_quantity" inputmode="numeric" placeholder="{{ tr('admin.bills.qty') }}" value="{{ line.quantity or '' }}" aria-label="{{ tr('admin.bills.qty') }}">
-  <input class="input" name="line_country" placeholder="{{ tr('admin.bills.country') }}" value="{{ line.country or '' }}" aria-label="{{ tr('admin.bills.country') }}">
-  <input class="input" name="line_shipping" inputmode="decimal" placeholder="{{ tr('admin.bills.shipping') }}" value="{{ line.shipping or '' }}" aria-label="{{ tr('admin.bills.shipping') }}">
-  <input class="input" name="line_amount" inputmode="decimal" placeholder="{{ tr('common.amount') }}" value="{{ line.amount or '' }}" aria-label="{{ tr('common.amount') }}">
-  <button type="button" class="icon-btn line-remove" data-remove-line aria-label="{{ tr('admin.bills.remove_line') }}">×</button>
-</div>
-{% endmacro %}
-
 {% block content %}
 <div class="page-head admin-page-head">
   <div class="page-head-copy">
     <h1>{{ t('admin.bills.title') }}</h1>
     <p class="page-sub">{{ t('admin.bills.sub') }}</p>
   </div>
-  <button class="btn btn-primary" type="button" data-open-drawer>{{ t('admin.bills.publish') }}</button>
+  <nav class="segmented-filter view-switch" aria-label="{{ t('admin.common.function_switch') }}">
+    <a class="segment {% if view == 'list' %}is-active{% endif %}" href="{{ view_urls.list }}" data-bill-list-link>{{ t('admin.bills.list') }}</a>
+    <a class="segment {% if view == 'publish' %}is-active{% endif %}" href="{{ view_urls.publish }}">{{ t('admin.bills.publish_title') }}</a>
+  </nav>
 </div>
 
 <form class="filter-bar" method="get" action="/admin/bills" aria-label="{{ t('admin.bills.filter_aria') }}">
+  <input type="hidden" name="file_type" value="{{ file_type }}">
   <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.bills.search_placeholder') }}" aria-label="{{ t('admin.bills.filter_aria') }}">
-  <input class="input" type="date" name="bill_date" value="{{ bill_date }}" aria-label="{{ t('admin.bills.bill_date') }}">
+  <input class="input" type="date" name="period_date" value="{{ period_date }}" aria-label="{{ t('admin.bills.period_date') }}">
   <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
     <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.bills.status_all') }}</option>
     <option value="published" {% if status == 'published' %}selected{% endif %}>{{ t('admin.bills.published') }}</option>
@@ -34,34 +26,41 @@
   <a class="link" href="/admin/bills">{{ t('admin.common.reset') }}</a>
 </form>
 
+<nav class="segmented-filter" aria-label="{{ t('common.file_type') }}">
+  <a class="segment {% if file_type == 'all' %}is-active{% endif %}" href="{{ type_urls.all }}" {% if file_type == 'all' %}aria-current="page"{% endif %}>{{ t('admin.bills.all_types') }}</a>
+  <a class="segment {% if file_type == 'pdf' %}is-active{% endif %}" href="{{ type_urls.pdf }}" {% if file_type == 'pdf' %}aria-current="page"{% endif %}>PDF</a>
+  <a class="segment {% if file_type == 'xlsx' %}is-active{% endif %}" href="{{ type_urls.xlsx }}" {% if file_type == 'xlsx' %}aria-current="page"{% endif %}>Excel</a>
+</nav>
+
 <section class="card card-table">
   <div class="table-wrap">
     <table class="data-table admin-table">
       <thead>
         <tr>
-          <th scope="col">{{ t('admin.bills.col_no') }}</th>
+          <th scope="col">{{ t('common.file_name') }}</th>
           <th scope="col">{{ t('admin.bills.col_customer') }}</th>
           <th scope="col">{{ t('admin.bills.col_period') }}</th>
           <th scope="col" class="num">{{ t('admin.bills.col_amount') }}</th>
-          <th scope="col">{{ t('admin.bills.col_version') }}</th>
           <th scope="col">{{ t('admin.bills.col_status') }}</th>
-          <th scope="col">{{ t('admin.bills.col_published') }}</th>
+          <th scope="col">{{ t('common.uploaded_at') }}</th>
           <th scope="col" class="actions-col">{{ t('admin.bills.col_actions') }}</th>
         </tr>
       </thead>
       <tbody>
         {% for bill in bills %}
         <tr>
-          <td><span class="bill-no">{{ bill.bill_no }}</span></td>
+          <td>
+            <a class="table-primary file-name-link" href="/billing/{{ bill.id }}" data-full-name="{{ bill.display_title or bill.original_filename or bill.bill_no }}">{{ bill.display_title or bill.original_filename or bill.bill_no }}</a>
+            <span class="subnote">{{ bill.bill_no }} · {{ bill.file_type|upper }}</span>
+          </td>
           <td>
             <span class="table-primary">{{ bill.customer_no }}</span>
             <span class="subnote">{{ bill.customer_name }}</span>
           </td>
           <td>{{ bill|period }}</td>
           <td class="num money">{{ bill.amount_minor|money(bill.currency) }}</td>
-          <td><span class="version">v{{ bill.version }}</span></td>
           <td><span class="chip chip-{{ bill.status }}">{{ t('admin.bills.published') if bill.status == 'published' else t('admin.bills.void') }}</span></td>
-          <td class="muted-cell">{{ bill.published_at|local_dt }}</td>
+          <td class="muted-cell">{{ bill.created_at|local_dt }}</td>
           <td class="actions">
             <a class="link" href="/billing/{{ bill.id }}">{{ t('admin.bills.view') }}</a>
             {% if bill.status == 'published' %}
@@ -70,12 +69,19 @@
                     data-bill-id="{{ bill.id }}"
                     data-bill-label="{{ bill.customer_no }} · {{ bill|period }}">{{ t('admin.bills.void_action') }}</button>
             {% endif %}
+            {% if bill.status == 'void' and (user.role == 'admin' or bill.created_by|string == user.user_id|string) %}
+            <form method="post" action="/admin/bills/{{ bill.id }}/delete"
+                  data-danger data-confirm="{{ t('admin.bills.delete_void_confirm') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link link-danger" type="submit">{{ t('admin.common.delete') }}</button>
+            </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
         {% if not bills %}
         <tr>
-          <td colspan="8"><div class="empty-inline">{{ t('admin.bills.empty') }}</div></td>
+          <td colspan="7"><div class="empty-inline">{{ t('admin.bills.empty') }}</div></td>
         </tr>
         {% endif %}
       </tbody>
@@ -135,30 +141,41 @@
 
         <div class="field">
           <label for="period_start">{{ t('admin.bills.period_start') }}</label>
-          <input id="period_start" name="period_start" type="date" value="{{ form.period_start or '' }}" required>
+          <input id="period_start" name="period_start" type="date" value="{{ form.period_start or '' }}">
         </div>
         <div class="field">
           <label for="period_end">{{ t('admin.bills.period_end') }}</label>
-          <input id="period_end" name="period_end" type="date" value="{{ form.period_end or '' }}" required>
+          <input id="period_end" name="period_end" type="date" value="{{ form.period_end or '' }}">
+          <p class="field-hint">{{ t('admin.bills.single_day_hint') }}</p>
         </div>
 
         <div class="field">
-          <label for="bill_date">{{ t('admin.bills.bill_date') }}</label>
-          <input id="bill_date" name="bill_date" type="date" max="{{ today }}" value="{{ form.bill_date or today }}" required>
+          <label for="bill_date">{{ t('admin.bills.bill_date') }} · {{ t('common.optional') }}</label>
+          <input id="bill_date" name="bill_date" type="date" max="{{ today }}" value="{{ form.bill_date or '' }}">
+          <p class="field-hint">{{ t('admin.bills.bill_date_hint') }}</p>
         </div>
         <div class="field">
-          <label for="version">{{ t('admin.common.version') }}</label>
-          <input id="version" name="version" inputmode="numeric" placeholder="{{ t('admin.bills.auto_version') }}" value="{{ form.version or '' }}">
-          <p class="field-hint">{{ t('admin.bills.version_hint') }}</p>
+          <label for="bill_no">{{ t('admin.bills.bill_no') }} · {{ t('common.optional') }}</label>
+          <input id="bill_no" name="bill_no" inputmode="numeric" pattern="[0-9]*" maxlength="40" value="{{ form.bill_no or '' }}" placeholder="{{ t('admin.bills.bill_no_placeholder') }}">
+          <p class="field-hint">{{ t('admin.bills.bill_no_hint') }}</p>
+        </div>
+        <div class="field">
+          <label for="display_title">{{ t('admin.bills.display_title') }} · {{ t('common.optional') }}</label>
+          <input id="display_title" name="display_title" maxlength="200" value="{{ form.display_title or '' }}" placeholder="{{ t('admin.bills.display_title_hint') }}">
         </div>
 
         <div class="field">
-          <label for="amount">{{ t('admin.common.amount') }}</label>
-          <input id="amount" name="amount" inputmode="decimal" placeholder="0.00" value="{{ form.amount or '' }}" required>
+          <label for="amount">{{ t('admin.common.amount') }} · {{ t('common.optional') }}</label>
+          <input id="amount" name="amount" inputmode="decimal" placeholder="—" value="{{ form.amount or '' }}">
         </div>
         <div class="field">
-          <label for="currency">{{ t('admin.bills.currency') }}</label>
-          <input id="currency" name="currency" maxlength="3" value="{{ form.currency or 'USD' }}" required>
+          <label for="currency">{{ t('admin.bills.currency') }} · {{ t('common.optional') }}</label>
+          <select id="currency" name="currency">
+            <option value="" {% if not form.currency %}selected{% endif %}>—</option>
+            <option value="CNY" {% if form.currency == 'CNY' %}selected{% endif %}>{{ t('currency.cny') }}</option>
+            <option value="USD" {% if form.currency == 'USD' %}selected{% endif %}>{{ t('currency.usd') }}</option>
+            <option value="EUR" {% if form.currency == 'EUR' %}selected{% endif %}>{{ t('currency.eur') }}</option>
+          </select>
         </div>
 
         <div class="field field-full">
@@ -168,9 +185,9 @@
       </div>
 
       <div class="field field-full">
-        <label for="pdf-input">{{ t('admin.bills.pdf_label') }}</label>
+        <label for="bill-file-input">{{ t('admin.bills.file_label') }}</label>
         <label class="upload-zone" data-upload-zone data-max-mb="{{ max_upload_mb }}">
-          <input id="pdf-input" type="file" name="pdf" accept="application/pdf" data-upload-input hidden>
+          <input id="bill-file-input" type="file" name="bill_file" accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-upload-input hidden required>
           <svg class="upload-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
             <path d="M16 22V8m0 0-5.5 5.5M16 8l5.5 5.5" fill="none" stroke="#F08519" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="M6 21v3a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-3" fill="none" stroke="#F08519" stroke-width="2" stroke-linecap="round"/>
@@ -181,24 +198,7 @@
         </label>
       </div>
 
-      <div class="line-editor" data-line-editor>
-        <div class="line-editor-head">
-          <div>
-            <h3>{{ t('admin.bills.lines') }}</h3>
-            <p class="field-hint">{{ t('admin.bills.lines_hint') }}</p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" data-add-line>{{ t('admin.bills.add_line') }}</button>
-        </div>
-        <div class="line-scroll">
-          <div class="line-head" aria-hidden="true">
-            <span>{{ t('admin.bills.description') }}</span><span>{{ t('admin.bills.sku') }}</span><span>{{ t('admin.bills.qty') }}</span><span>{{ t('admin.bills.country') }}</span><span>{{ t('admin.bills.shipping') }}</span><span>{{ t('common.amount') }}</span><span></span>
-          </div>
-          <div class="line-rows" data-line-rows>
-            {% for line in lines %}{{ line_row(line, t) }}{% endfor %}
-          </div>
-        </div>
-        <p class="line-hint">{{ t('admin.bills.line_total') }} <strong data-line-total>—</strong></p>
-      </div>
+      <p class="field-hint">{{ t('admin.bills.original_only_hint') }}</p>
     </div>
 
     <div class="drawer-foot">
@@ -210,18 +210,6 @@
     </div>
   </form>
 </aside>
-
-<template id="line-row-template">
-  <div class="line-row">
-    <input class="input" name="line_description" placeholder="{{ t('admin.bills.description') }}" aria-label="{{ t('admin.bills.description') }}">
-    <input class="input" name="line_sku" placeholder="{{ t('admin.bills.sku') }}" aria-label="{{ t('admin.bills.sku') }}">
-    <input class="input" name="line_quantity" inputmode="numeric" placeholder="{{ t('admin.bills.qty') }}" aria-label="{{ t('admin.bills.qty') }}">
-    <input class="input" name="line_country" placeholder="{{ t('admin.bills.country') }}" aria-label="{{ t('admin.bills.country') }}">
-    <input class="input" name="line_shipping" inputmode="decimal" placeholder="{{ t('admin.bills.shipping') }}" aria-label="{{ t('admin.bills.shipping') }}">
-    <input class="input" name="line_amount" inputmode="decimal" placeholder="{{ t('common.amount') }}" aria-label="{{ t('common.amount') }}">
-    <button type="button" class="icon-btn line-remove" data-remove-line aria-label="{{ t('admin.bills.remove_line') }}">×</button>
-  </div>
-</template>
 
 <div class="modal-root" data-void-modal hidden>
   <div class="overlay is-static" data-close-void></div>

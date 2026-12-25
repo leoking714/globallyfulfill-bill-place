@@ -24,17 +24,22 @@ templates.env.filters["file_size"] = fmt.file_size_label
 templates.env.filters["local_dt"] = fmt.local_datetime
 templates.env.globals.update(
     app_name=config.APP_NAME,
-    today=fmt.today_in_business_tz(),
     max_upload_mb=config.MAX_UPLOAD_BYTES // (1024 * 1024),
 )
 
 FLASH_MESSAGES = {
     "published": ("success", "flash.published"),
     "voided": ("success", "flash.voided"),
+    "bill_deleted": ("success", "flash.bill_deleted"),
     "customer_created": ("success", "flash.customer_created"),
     "customer_updated": ("success", "flash.customer_updated"),
+    "customer_deleted": ("success", "flash.customer_deleted"),
     "user_created": ("success", "flash.user_created"),
     "user_updated": ("success", "flash.user_updated"),
+    "user_deleted": ("success", "flash.user_deleted"),
+    "operator_created": ("success", "flash.operator_created"),
+    "operator_updated": ("success", "flash.operator_updated"),
+    "operator_deleted": ("success", "flash.operator_deleted"),
     "logged_out": ("neutral", "flash.logged_out"),
     "session_expired": ("warning", "flash.session_expired"),
     "void_reason": ("error", "flash.void_reason"),
@@ -56,6 +61,7 @@ def render(request: Request, template_name: str, context: Optional[dict] = None,
         "lang_other": i18n.other_lang(lang),
         "lang_next": target,
         "lang_switch_label": "中文" if lang == "en" else "EN",
+        "today": fmt.today_in_business_tz(),
         "i18n_js": {
             "rateLimit": i18n.translate(lang, "login.rate_limit"),
             "minUnit": i18n.translate(lang, "time.min"),
@@ -66,6 +72,9 @@ def render(request: Request, template_name: str, context: Optional[dict] = None,
             "tooLarge": i18n.translate(lang, "js.too_large"),
             "billAmount": i18n.translate(lang, "js.bill_amount"),
             "thisBill": i18n.translate(lang, "js.this_bill"),
+            "dangerTitle": i18n.translate(lang, "common.danger_title"),
+            "dangerNote": i18n.translate(lang, "common.danger_note"),
+            "dangerCountdown": i18n.translate(lang, "common.danger_countdown"),
         },
     }
     if context:
@@ -121,7 +130,9 @@ def customer_scope(conn: Connection, user):
         return None
     if user["role"] == "operator":
         rows = conn.execute(
-            "SELECT customer_id FROM operator_customers WHERE user_id = %s", (user["user_id"],)
+            "SELECT oc.customer_id FROM operator_customers oc"
+            " JOIN customers c ON c.id = oc.customer_id"
+            " WHERE oc.user_id = %s AND c.deleted_at IS NULL", (user["user_id"],)
         ).fetchall()
         return [int(row["customer_id"]) for row in rows]
     return []

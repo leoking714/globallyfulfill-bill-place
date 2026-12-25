@@ -1,8 +1,15 @@
 {% extends "customer_base.html" %}
 {% block title %}{{ t('detail.page_title', period=bill|period) }}{% endblock %}
 {% block content %}
+{% set bill_file_name = bill.display_title or bill.original_filename or bill.bill_no %}
+{% if user.role in ('admin', 'operator') %}
+<div class="alert alert-warning" role="status" data-admin-preview>
+  <span class="alert-icon" aria-hidden="true">i</span>
+  <span><strong>{{ t('detail.admin_preview_title') }}</strong> — {{ t('detail.admin_preview_text', email=user.email) }}</span>
+</div>
+{% endif %}
 <nav class="breadcrumb" aria-label="{{ t('nav.bills') }}">
-  <a href="/billing">{{ t('nav.bills') }}</a>
+  <a href="{{ '/admin/bills' if user.role in ('admin', 'operator') else '/billing' }}">{{ t('nav.bills') }}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
   <span aria-current="page">{{ bill|period }}</span>
 </nav>
@@ -10,9 +17,12 @@
 <div class="page-head">
   <div class="page-head-copy">
     <h1>{{ t('detail.heading', period=bill|period) }}</h1>
-    <p class="page-sub">{{ t('detail.subtitle') }}</p>
+    <p class="page-sub">{{ t('detail.admin_preview_subtitle') if user.role in ('admin', 'operator') else t('detail.subtitle') }}</p>
   </div>
-  <a class="btn btn-primary" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="{{ '/admin/bills' if user.role in ('admin', 'operator') else '/billing' }}"><span aria-hidden="true">←</span> {{ t('common.back_to_bills') }}</a>
+    <a class="btn btn-primary" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+  </div>
 </div>
 
 {% if bill.status == 'void' %}
@@ -25,12 +35,24 @@
 <section class="card summary-card">
   <div class="summary-head">
     <h2>{{ t('detail.summary') }}</h2>
-    <span class="pill pill-customer">{{ t('common.customer_no') }} {{ bill.customer_no }}</span>
+    <span class="pill pill-customer customer-name-pill">{{ bill.customer_name }}</span>
   </div>
   <dl class="summary-grid">
     <div>
       <dt>{{ t('common.bill_no') }}</dt>
       <dd class="bill-no">{{ bill.bill_no }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.file_name') }}</dt>
+      <dd class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.file_type') }}</dt>
+      <dd>{{ bill.file_type|upper }} · {{ bill.file_size|file_size }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('common.uploaded_at') }}</dt>
+      <dd>{{ bill.created_at|local_dt }}</dd>
     </div>
     <div>
       <dt>{{ t('common.period') }}</dt>
@@ -54,7 +76,7 @@
 <section class="card detail-card">
   <div class="tabs" role="tablist" aria-label="{{ t('detail.tab_details') }}">
     <button type="button" class="tab is-active" id="tab-details" role="tab" aria-selected="true" aria-controls="panel-details" data-tab="details">{{ t('detail.tab_details') }}</button>
-    <button type="button" class="tab" id="tab-pdf" role="tab" aria-selected="false" aria-controls="panel-pdf" data-tab="pdf">{{ t('detail.tab_pdf') }}</button>
+    <button type="button" class="tab" id="tab-pdf" role="tab" aria-selected="false" aria-controls="panel-pdf" data-tab="pdf">{{ t('detail.tab_pdf') if bill.file_type == 'pdf' else t('detail.tab_xlsx') }}</button>
   </div>
 
   <div class="tab-panel" id="panel-details" role="tabpanel" aria-labelledby="tab-details" data-panel="details">
@@ -100,11 +122,11 @@
 
   <div class="tab-panel" id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" data-panel="pdf" hidden>
     <div class="pdf-toolbar">
-      <span class="pdf-title">{{ bill.original_filename or t('detail.tab_pdf') }}</span>
-      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+      <span class="pdf-title file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</span>
+      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
     </div>
-    <iframe class="pdf-frame" src="/billing/{{ bill.id }}/file" title="{{ t('detail.pdf_preview') }}"></iframe>
-    <p class="pdf-fallback">{{ t('detail.pdf_fallback') }} <a class="link" href="/billing/{{ bill.id }}/file" target="_blank" rel="noopener">{{ t('detail.open_new_tab') }}</a> {{ t('common.or') }} {{ t('common.download_pdf') }}.</p>
+    <iframe class="pdf-frame" src="/billing/{{ bill.id }}/{{ 'preview?embedded=1' if bill.file_type == 'xlsx' else 'file' }}" title="{{ t('detail.xlsx_preview') if bill.file_type == 'xlsx' else t('detail.pdf_preview') }}"></iframe>
+    <p class="pdf-fallback">{{ t('detail.pdf_fallback') }} <a class="link" href="/billing/{{ bill.id }}/{{ 'preview' if bill.file_type == 'xlsx' else 'file' }}" target="_blank" rel="noopener">{{ t('detail.open_new_tab') }}</a> {{ t('common.or') }} {{ t('common.download_file') }}.</p>
   </div>
 </section>
 {% endblock %}

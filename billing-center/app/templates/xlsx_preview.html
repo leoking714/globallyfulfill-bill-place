@@ -1,0 +1,143 @@
+{% extends "_base.html" %}
+{% set bill_file_name = bill.display_title or bill.original_filename or bill.bill_no %}
+{% block title %}{{ t('detail.xlsx_preview') }} · {{ bill_file_name }}{% endblock %}
+{% block body_class %}xlsx-viewer-body{% endblock %}
+
+{% if mode == 'sheet' %}
+{% block head %}{% include "_univer_styles.html" %}{% endblock %}
+{% endif %}
+{% block body %}
+{% if mode == 'pdf' %}
+<main class="pdf-preview" data-pdf-viewer data-pdf-url="/billing/{{ bill.id }}/preview.pdf" data-pdf-worker="/static/vendor/pdfjs/pdf.worker.min.js" data-pdf-page-text="{{ t('detail.pdf_page_label') }}">
+  {% if not embedded %}
+  <header class="spreadsheet-preview-head xlsx-preview-head">
+    <div class="xlsx-preview-copy">
+      <h1 class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</h1>
+      <p>{{ bill.customer_name }} · {{ bill|period }}</p>
+    </div>
+    <div class="xlsx-preview-actions">
+      <a class="btn btn-secondary btn-sm" href="/billing/{{ bill.id }}/preview?view=sheet">{{ t('detail.xlsx_sheet_view') }}</a>
+      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+    </div>
+  </header>
+  {% endif %}
+  <div class="pdf-toolbar" role="group" aria-label="{{ t('detail.pdf_toolbar') }}">
+    <button class="icon-btn" type="button" data-pdf-zoom-out title="{{ t('detail.pdf_zoom_out') }}" aria-label="{{ t('detail.pdf_zoom_out') }}">−</button>
+    <button class="btn btn-secondary btn-sm" type="button" data-pdf-fit>{{ t('detail.pdf_fit_width') }}</button>
+    <button class="icon-btn" type="button" data-pdf-zoom-in title="{{ t('detail.pdf_zoom_in') }}" aria-label="{{ t('detail.pdf_zoom_in') }}">+</button>
+    <span class="pdf-page-label" data-pdf-page></span>
+  </div>
+  <div class="pdf-pages" data-pdf-pages>
+    <div class="pdf-state" data-pdf-loading>
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <p>{{ t('detail.pdf_loading') }}</p>
+    </div>
+    <div class="pdf-state pdf-state-error" data-pdf-error hidden>
+      <p>{{ t('detail.pdf_load_failed') }}</p>
+      <a class="link" href="/billing/{{ bill.id }}/preview?view=sheet">{{ t('detail.xlsx_sheet_view') }}</a>
+      <a class="link" href="/billing/{{ bill.id }}/preview?fallback=1">{{ t('detail.xlsx_basic_preview') }}</a>
+    </div>
+  </div>
+</main>
+<script src="/static/vendor/pdfjs/pdf.min.js"></script>
+<script src="/static/js/pdf_viewer.js?v=20261225"></script>
+
+{% elif fallback %}
+<main class="spreadsheet-preview">
+  {% if not embedded %}
+  <header class="spreadsheet-preview-head">
+    <div>
+      <h1 class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</h1>
+      <p>{{ bill.customer_name }} · {{ bill|period }}</p>
+    </div>
+    <div class="xlsx-preview-actions">
+      <a class="btn btn-secondary btn-sm" href="/billing/{{ bill.id }}/preview">{{ t('detail.xlsx_standard_preview') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/billing/{{ bill.id }}/preview?view=sheet">{{ t('detail.xlsx_sheet_view') }}</a>
+      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+    </div>
+  </header>
+  {% endif %}
+  {% if preview.sheetCount > 1 %}
+  <p class="spreadsheet-notice">{{ t('detail.xlsx_more_sheets', count=preview.sheetCount) }}</p>
+  {% endif %}
+
+  {% for sheet in preview.sheets %}
+  <section class="spreadsheet-sheet">
+    {% if sheet.truncated %}
+    <p class="spreadsheet-notice">{{ t('detail.preview_limit', rows=preview.max_rows, columns=preview.max_columns) }}</p>
+    {% endif %}
+    {% if sheet.rows %}
+    <div class="spreadsheet-table-wrap">
+      <table class="spreadsheet-table" style="width:{{ sheet.widths|sum }}px">
+        <colgroup>
+          {% for width in sheet.widths %}<col style="width:{{ width }}px">{% endfor %}
+        </colgroup>
+        <tbody>
+          {% for row in sheet.rows %}
+          <tr{% if row.height %} style="height:{{ row.height }}px"{% endif %}>
+            {% for cell in row.cells %}
+            <td style="{{ cell.style }}"{% if cell.rowspan > 1 %} rowspan="{{ cell.rowspan }}"{% endif %}{% if cell.colspan > 1 %} colspan="{{ cell.colspan }}"{% endif %}>{{ cell.text if cell.text else ' ' }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-inline">{{ t('detail.empty_sheet') }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+
+{% elif snapshot.cell_count == 0 %}
+<main class="spreadsheet-preview">
+  {% if not embedded %}
+  <header class="spreadsheet-preview-head">
+    <div>
+      <h1 class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</h1>
+      <p>{{ bill.customer_name }} · {{ bill|period }}</p>
+    </div>
+    <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+  </header>
+  {% endif %}
+  <section class="spreadsheet-sheet"><p class="empty-inline">{{ t('detail.empty_sheet') }}</p></section>
+</main>
+
+{% else %}
+<main class="xlsx-preview" data-xlsx-preview>
+  {% if not embedded %}
+  <header class="spreadsheet-preview-head xlsx-preview-head">
+    <div class="xlsx-preview-copy">
+      <h1 class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</h1>
+      <p>{{ bill.customer_name }} · {{ bill|period }}</p>
+    </div>
+    <div class="xlsx-preview-actions">
+      <a class="btn btn-secondary btn-sm" href="/billing/{{ bill.id }}/preview">{{ t('detail.xlsx_standard_preview') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/billing/{{ bill.id }}/preview?fallback=1">{{ t('detail.xlsx_basic_preview') }}</a>
+      <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+    </div>
+  </header>
+  {% endif %}
+  <p class="xlsx-notice">
+    {{ t('detail.xlsx_viewer_notice') }}
+    {% if snapshot.sheetCount > 1 %}{{ t('detail.xlsx_more_sheets', count=snapshot.sheetCount) }}{% endif %}
+    {% if snapshot.truncated %}{{ t('detail.xlsx_truncated', rows=snapshot.limits.rows, columns=snapshot.limits.columns) }}{% endif %}
+  </p>
+  <div class="xlsx-stage" data-xlsx-stage>
+    <div class="xlsx-canvas" data-xlsx-viewer></div>
+    <div class="xlsx-state" data-xlsx-loading>
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <p>{{ t('detail.xlsx_loading') }}</p>
+    </div>
+    <div class="xlsx-state xlsx-state-error" data-xlsx-error hidden>
+      <p>{{ t('detail.xlsx_load_failed') }}</p>
+      <a class="link" href="/billing/{{ bill.id }}/preview?fallback=1">{{ t('detail.xlsx_basic_preview') }}</a>
+    </div>
+  </div>
+</main>
+{% include "_univer_assets.html" %}
+<script>window.BILL_SNAPSHOT = {{ snapshot|tojson }};</script>
+<script src="/static/js/xlsx_viewer.js?v=20261225"></script>
+{% endif %}
+{% endblock %}

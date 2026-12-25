@@ -6,13 +6,20 @@
     <h1>{{ t('admin.audit.heading') }}</h1>
     <p class="page-sub">{{ t('admin.audit.sub') }}</p>
   </div>
-  <div class="segmented" role="group" aria-label="{{ t('admin.audit.window') }}">
+  <div class="audit-controls">
+    <nav class="segmented-filter view-switch" aria-label="{{ t('admin.common.function_switch') }}">
+      <a class="segment {% if view == 'downloads' %}is-active{% endif %}" href="{{ view_urls.downloads }}">{{ t('admin.audit.download_logs') }}</a>
+      <a class="segment {% if view == 'audit' %}is-active{% endif %}" href="{{ view_urls.audit }}">{{ t('admin.audit.audit_trail') }}</a>
+    </nav>
+    <div class="segmented" role="group" aria-label="{{ t('admin.audit.window') }}">
     <a class="segmented-item {% if days == '30' %}is-active{% endif %}" href="/admin/audit?days=30">{{ t('admin.audit.days30') }}</a>
     <a class="segmented-item {% if days == '90' %}is-active{% endif %}" href="/admin/audit?days=90">{{ t('admin.audit.days90') }}</a>
     <a class="segmented-item {% if days == 'all' %}is-active{% endif %}" href="/admin/audit?days=all">{{ t('admin.audit.all') }}</a>
   </div>
+  </div>
 </div>
 
+{% if view == 'downloads' %}
 <section class="card card-table">
   <div class="card-head">
     <h2>{{ t('admin.audit.download_logs') }}</h2>
@@ -48,8 +55,28 @@
     </table>
   </div>
 </section>
+{% endif %}
 
-{% if show_audit %}
+{% if view == 'audit' and show_audit %}
+{% set audit_actions = {
+  'publish_bill': t('audit.action.publish_bill'),
+  'void_bill': t('audit.action.void_bill'),
+  'delete_void_bill': t('audit.action.delete_void_bill'),
+  'create_customer': t('audit.action.create_customer'),
+  'delete_customer': t('audit.action.delete_customer'),
+  'activate_customer': t('audit.action.activate_customer'),
+  'deactivate_customer': t('audit.action.deactivate_customer'),
+  'create_user': t('audit.action.create_user'),
+  'delete_user': t('audit.action.delete_user'),
+  'reset_password': t('audit.action.reset_password'),
+  'activate_user': t('audit.action.activate_user'),
+  'deactivate_user': t('audit.action.deactivate_user'),
+  'create_operator': t('audit.action.create_operator'),
+  'delete_operator': t('audit.action.delete_operator'),
+  'update_operator_access': t('audit.action.update_operator_access'),
+  'activate_operator': t('audit.action.activate_operator'),
+  'deactivate_operator': t('audit.action.deactivate_operator')
+} %}
 <section class="card card-table">
   <div class="card-head">
     <h2>{{ t('admin.audit.audit_trail') }}</h2>
@@ -71,9 +98,27 @@
         <tr>
           <td class="muted-cell">{{ entry.created_at|local_dt }}</td>
           <td>{{ entry.email or t('admin.audit.system') }}</td>
-          <td><span class="version">{{ entry.action }}</span></td>
-          <td>{{ entry.target_id or '—' }}</td>
-          <td class="muted-cell detail-cell">{{ entry.detail_json or '—' }}</td>
+          <td><span class="version">{{ audit_actions.get(entry.action, entry.action) }}</span></td>
+          <td>
+            {% if entry.bill_no %}
+              {{ entry.bill_no }}
+            {% elif entry.target_type == 'customer' %}
+              {{ t('common.customer_no') }} {{ entry.target_id }}
+            {% elif entry.target_type == 'user' %}
+              {{ t('admin.common.account') }} {{ entry.target_id }}
+            {% else %}
+              {{ entry.target_id or '—' }}
+            {% endif %}
+          </td>
+          <td class="muted-cell detail-cell">
+            {% if entry.bill_no %}
+              {{ entry.customer_name }} · {{ entry.period_start }}{% if entry.period_end != entry.period_start %} – {{ entry.period_end }}{% endif %}
+            {% elif entry.customer_name %}
+              {{ entry.customer_name }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
         {% if not audits %}

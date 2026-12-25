@@ -6,6 +6,10 @@
     <h1>{{ t('admin.customers.title') }}</h1>
     <p class="page-sub">{{ t('admin.customers.sub') }}</p>
   </div>
+  <nav class="segmented-filter view-switch" aria-label="{{ t('admin.common.function_switch') }}">
+    <a class="segment {% if board == 'customers' %}is-active{% endif %}" href="{{ board_urls.customers }}">{{ t('admin.customers.title') }}</a>
+    <a class="segment {% if board == 'accounts' %}is-active{% endif %}" href="{{ board_urls.accounts }}">{{ t('admin.customers.accounts_title') }}</a>
+  </nav>
 </div>
 
 {% if error %}
@@ -23,61 +27,28 @@
 </div>
 {% endif %}
 
-<div class="split-grid {% if not is_super %}is-single{% endif %}">
+{% if board == 'customers' %}
+<div class="section-toolbar">
+  <h2>{{ t('admin.customers.title') }}</h2>
   {% if is_super %}
-  <section class="card">
-    <h2>{{ t('admin.customers.create_customer') }}</h2>
-    <p class="card-hint">{{ t('admin.customers.customer_hint') }}</p>
-    <form method="post" action="/admin/customers" class="stack-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="field">
-        <label for="customer_no">{{ t('admin.customers.customer_no') }}</label>
-        <input id="customer_no" name="customer_no" placeholder="61287" maxlength="32" required value="{{ form.customer_no or '' }}">
-      </div>
-      <div class="field">
-        <label for="customer_name">{{ t('admin.customers.customer_name') }}</label>
-        <input id="customer_name" name="name" placeholder="{{ t('admin.customers.name_placeholder') }}" maxlength="200" required value="{{ form.name or '' }}">
-      </div>
-      <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.customers.create_customer') }}</button>
-    </form>
-  </section>
+  <a class="btn btn-primary" href="{{ view_urls.create }}" data-open-create-modal="customer">+ {{ t('admin.customers.create_customer') }}</a>
   {% endif %}
-
-  <section class="card">
-    <h2>{{ t('admin.customers.create_account_title') }}</h2>
-    <p class="card-hint">{{ t('admin.customers.account_hint') }}</p>
-    <form method="post" action="/admin/users" class="stack-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="field">
-        <label for="user_email">{{ t('admin.customers.email') }}</label>
-        <input id="user_email" name="email" type="email" placeholder="finance@customer.com" required value="{{ form.email or '' }}">
-      </div>
-      <div class="field">
-        <label for="user_customer">{{ t('admin.common.customer') }}</label>
-        <select id="user_customer" name="customer_id" required>
-          <option value="">{{ t('admin.bills.select_customer') }}</option>
-          {% for customer in customers %}
-          <option value="{{ customer.id }}" {% if form.customer_id|string == customer.id|string %}selected{% endif %}>{{ customer.customer_no }} — {{ customer.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <div class="label-row">
-          <label for="user_password">{{ t('admin.customers.initial_password') }}</label>
-          <button class="link" type="button" data-generate-password data-target="#user_password">{{ t('admin.customers.generate') }}</button>
-        </div>
-        <input id="user_password" name="password" type="text" minlength="8" placeholder="{{ t('admin.customers.password_placeholder') }}" required autocomplete="new-password">
-        <p class="field-hint">{{ t('admin.customers.generate_hint') }}</p>
-      </div>
-      <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.customers.create_account') }}</button>
-    </form>
-  </section>
 </div>
 
+<form class="filter-bar" method="get" action="/admin/customers" aria-label="{{ t('admin.customers.search_placeholder') }}">
+  <input type="hidden" name="board" value="customers">
+  <input type="hidden" name="view" value="list">
+  <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.customers.search_placeholder') }}" aria-label="{{ t('admin.customers.search_placeholder') }}">
+  <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
+    <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.common.status_all') }}</option>
+    <option value="active" {% if status == 'active' %}selected{% endif %}>{{ t('admin.common.active') }}</option>
+    <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>{{ t('admin.common.inactive') }}</option>
+  </select>
+  <button class="btn btn-secondary" type="submit">{{ t('admin.common.apply') }}</button>
+  <a class="link" href="{{ view_urls.list }}">{{ t('admin.common.reset') }}</a>
+</form>
+
 <section class="card card-table">
-  <div class="card-head">
-    <h2>{{ t('admin.customers.title') }}</h2>
-  </div>
   <div class="table-wrap">
     <table class="data-table">
       <thead>
@@ -86,6 +57,7 @@
           <th scope="col">{{ t('admin.customers.col_name') }}</th>
           <th scope="col" class="num">{{ t('admin.customers.col_accounts') }}</th>
           <th scope="col" class="num">{{ t('admin.customers.col_bills') }}</th>
+          <th scope="col" class="num">{{ t('admin.customers.col_void_bills') }}</th>
           <th scope="col">{{ t('admin.common.status') }}</th>
           {% if is_super %}<th scope="col" class="actions-col">{{ t('admin.common.actions') }}</th>{% endif %}
         </tr>
@@ -97,30 +69,80 @@
           <td>{{ customer.name }}</td>
           <td class="num">{{ customer.user_count }}</td>
           <td class="num">{{ customer.bill_count }}</td>
+          <td class="num">{{ customer.void_count }}</td>
           <td><span class="chip chip-{{ 'published' if customer.is_active else 'void' }}">{{ t('admin.common.active') if customer.is_active else t('admin.common.inactive') }}</span></td>
           {% if is_super %}
           <td class="actions">
             <form method="post" action="/admin/customers/{{ customer.id }}/toggle"
                   data-confirm="{{ t('admin.customers.deactivate_confirm', no=customer.customer_no) if customer.is_active else t('admin.customers.activate_confirm', no=customer.customer_no) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button class="link {{ 'link-danger' if customer.is_active }}" type="submit">{{ t('admin.customers.deactivate') if customer.is_active else t('admin.customers.activate') }}</button>
+              <button class="link" type="submit">{{ t('admin.customers.deactivate') if customer.is_active else t('admin.customers.activate') }}</button>
+            </form>
+            <form method="post" action="/admin/customers/{{ customer.id }}/delete"
+                  data-danger data-confirm="{{ t('admin.customers.delete_confirm', no=customer.customer_no) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link link-danger" type="submit">{{ t('admin.common.delete') }}</button>
             </form>
           </td>
           {% endif %}
         </tr>
         {% endfor %}
         {% if not customers %}
-        <tr><td colspan="{{ 6 if is_super else 5 }}"><div class="empty-inline">{{ t('admin.customers.empty') }}</div></td></tr>
+        <tr><td colspan="{{ 7 if is_super else 6 }}"><div class="empty-inline">{{ t('admin.customers.empty') }}</div></td></tr>
         {% endif %}
       </tbody>
     </table>
   </div>
 </section>
+<div class="modal-root create-modal-root" data-create-modal="customer" {% if view != 'create' %}hidden{% endif %}>
+  <div class="overlay is-static" data-close-create-modal></div>
+  <div class="modal create-modal" role="dialog" aria-modal="true" aria-labelledby="create-customer-title" tabindex="-1">
+    <div class="create-modal-head">
+      <div>
+        <p class="eyebrow">{{ t('admin.common.new_item') }}</p>
+        <h2 id="create-customer-title">{{ t('admin.customers.create_customer') }}</h2>
+        <p class="page-sub">{{ t('admin.customers.customer_hint') }}</p>
+      </div>
+      <a class="icon-btn" href="{{ view_urls.list }}" data-close-create-modal aria-label="{{ t('admin.common.close') }}">×</a>
+    </div>
+  <form method="post" action="/admin/customers" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="customer_no">{{ t('admin.customers.customer_no') }}</label>
+      <input id="customer_no" name="customer_no" placeholder="61287" maxlength="32" required value="{{ form.customer_no or '' }}">
+    </div>
+    <div class="field">
+      <label for="customer_name">{{ t('admin.customers.customer_name') }}</label>
+      <input id="customer_name" name="name" placeholder="{{ t('admin.customers.name_placeholder') }}" maxlength="200" required value="{{ form.name or '' }}">
+    </div>
+    <div class="modal-actions">
+      <a class="btn btn-secondary" href="{{ view_urls.list }}" data-close-create-modal>{{ t('admin.common.cancel') }}</a>
+      <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.customers.create_customer') }}</button>
+    </div>
+  </form>
+  </div>
+</div>
+
+{% else %}
+<div class="section-toolbar">
+  <h2>{{ t('admin.customers.accounts_title') }}</h2>
+  <a class="btn btn-primary" href="{{ view_urls.create }}" data-open-create-modal="account">+ {{ t('admin.customers.create_account_title') }}</a>
+</div>
+
+<form class="filter-bar" method="get" action="/admin/customers" aria-label="{{ t('admin.customers.search_placeholder') }}">
+  <input type="hidden" name="board" value="accounts">
+  <input type="hidden" name="view" value="list">
+  <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.customers.search_placeholder') }}" aria-label="{{ t('admin.customers.search_placeholder') }}">
+  <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
+    <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.common.status_all') }}</option>
+    <option value="active" {% if status == 'active' %}selected{% endif %}>{{ t('admin.common.active') }}</option>
+    <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>{{ t('admin.common.inactive') }}</option>
+  </select>
+  <button class="btn btn-secondary" type="submit">{{ t('admin.common.apply') }}</button>
+  <a class="link" href="{{ view_urls.list }}">{{ t('admin.common.reset') }}</a>
+</form>
 
 <section class="card card-table">
-  <div class="card-head">
-    <h2>{{ t('admin.customers.accounts_title') }}</h2>
-  </div>
   <div class="table-wrap">
     <table class="data-table">
       <thead>
@@ -142,16 +164,21 @@
           <td class="muted-cell">{{ account.last_login_at|local_dt }}</td>
           <td><span class="chip chip-{{ 'published' if account.is_active else 'void' }}">{{ t('admin.common.active') if account.is_active else t('admin.common.disabled') }}</span></td>
           <td class="actions">
+            <form method="post" action="/admin/users/{{ account.id }}/toggle"
+                  data-confirm="{{ t('admin.customers.disable_confirm', email=account.email) if account.is_active else t('admin.customers.enable_confirm', email=account.email) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="link" type="submit">{{ t('admin.customers.disable') if account.is_active else t('admin.customers.enable') }}</button>
+            </form>
             <form method="post" action="/admin/users/{{ account.id }}/reset-password"
                   data-confirm="{{ t('admin.customers.reset_confirm', email=account.email) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <button class="link" type="submit">{{ t('admin.customers.reset_password') }}</button>
             </form>
-            {% if account.role != 'admin' %}
-            <form method="post" action="/admin/users/{{ account.id }}/toggle"
-                  data-confirm="{{ t('admin.customers.disable_confirm', email=account.email) if account.is_active else t('admin.customers.enable_confirm', email=account.email) }}">
+            {% if is_super %}
+            <form method="post" action="/admin/users/{{ account.id }}/delete"
+                  data-danger data-confirm="{{ t('admin.customers.delete_account_confirm', email=account.email) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button class="link {{ 'link-danger' if account.is_active }}" type="submit">{{ t('admin.customers.disable') if account.is_active else t('admin.customers.enable') }}</button>
+              <button class="link link-danger" type="submit">{{ t('admin.common.delete') }}</button>
             </form>
             {% endif %}
           </td>
@@ -164,4 +191,52 @@
     </table>
   </div>
 </section>
+<div class="modal-root create-modal-root" data-create-modal="account" {% if view != 'create' %}hidden{% endif %}>
+  <div class="overlay is-static" data-close-create-modal></div>
+  <div class="modal create-modal" role="dialog" aria-modal="true" aria-labelledby="create-account-title" tabindex="-1">
+    <div class="create-modal-head">
+      <div>
+        <p class="eyebrow">{{ t('admin.common.new_item') }}</p>
+        <h2 id="create-account-title">{{ t('admin.customers.create_account_title') }}</h2>
+        <p class="page-sub">{{ t('admin.customers.account_hint') }}</p>
+      </div>
+      <a class="icon-btn" href="{{ view_urls.list }}" data-close-create-modal aria-label="{{ t('admin.common.close') }}">×</a>
+    </div>
+  <form method="post" action="/admin/users" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="user_email">{{ t('admin.customers.email') }}</label>
+      <div class="account-input-group">
+        <input id="user_email" name="email" type="text" placeholder="finance" maxlength="100" required value="{{ form.email or '' }}" autocomplete="off">
+        <select class="account-suffix" name="email_suffix" aria-label="{{ t('admin.common.account_suffix') }}">
+          <option value="none" {% if form.email_suffix == 'none' %}selected{% endif %}>{{ t('admin.common.no_suffix') }}</option>
+          <option value="@globallyfulfill.com" {% if form.email_suffix|default('@globallyfulfill.com') == '@globallyfulfill.com' %}selected{% endif %}>@globallyfulfill.com</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="user_customer">{{ t('admin.common.customer') }}</label>
+      <select id="user_customer" name="customer_id" required>
+        <option value="">{{ t('admin.bills.select_customer') }}</option>
+        {% for customer in customer_options %}
+        <option value="{{ customer.id }}" {% if form.customer_id|string == customer.id|string %}selected{% endif %}>{{ customer.customer_no }} — {{ customer.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label for="user_password">{{ t('admin.customers.initial_password') }}</label>
+        <button class="link" type="button" data-generate-password data-target="#user_password">{{ t('admin.customers.generate') }}</button>
+      </div>
+      <input id="user_password" name="password" type="text" minlength="8" placeholder="{{ t('admin.customers.password_placeholder') }}" required autocomplete="new-password">
+      <p class="field-hint">{{ t('admin.customers.generate_hint') }}</p>
+    </div>
+    <div class="modal-actions">
+      <a class="btn btn-secondary" href="{{ view_urls.list }}" data-close-create-modal>{{ t('admin.common.cancel') }}</a>
+      <button class="btn btn-primary" type="submit" data-submit-label="{{ t('admin.customers.creating') }}">{{ t('admin.customers.create_account') }}</button>
+    </div>
+  </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

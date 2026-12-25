@@ -39,6 +39,7 @@ def _env_path(name: str, default: Path) -> Path:
     return path if path.is_absolute() else (BASE_DIR / path)
 
 
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-insecure-secret-change-me")
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -50,9 +51,24 @@ SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "8"))
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "20")) * 1024 * 1024
 COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
 BUSINESS_TIMEZONE = os.getenv("BUSINESS_TIMEZONE", "Asia/Shanghai")
+TRUSTED_PROXY_IPS = frozenset(
+    value.strip()
+    for value in os.getenv("TRUSTED_PROXY_IPS", "127.0.0.1,::1").split(",")
+    if value.strip()
+)
 
 SESSION_COOKIE = "gf_billing_session"
 CSRF_COOKIE = "gf_billing_csrf"
 
 APP_NAME = "Billing Center"
 DEFAULT_CURRENCY = "USD"
+
+
+def validate_config() -> None:
+    """Reject insecure production settings before opening the database or storage."""
+    if APP_ENV != "production":
+        return
+    if len(SECRET_KEY) < 32 or SECRET_KEY.startswith(("dev-only", "change-me")):
+        raise RuntimeError("Production requires a strong, non-default SECRET_KEY.")
+    if not COOKIE_SECURE:
+        raise RuntimeError("Production requires SESSION_COOKIE_SECURE=1.")

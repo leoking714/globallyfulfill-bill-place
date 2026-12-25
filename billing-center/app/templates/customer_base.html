@@ -4,7 +4,7 @@
 <header class="site-header">
   <div class="header-inner">
     <a class="brand-link" href="/billing" aria-label="Globallyfulfill Billing Center">
-      {% set logo_height = 42 %}{% include "_logo.html" %}
+      {% set logo_height = 64 %}{% include "_logo.html" %}
       <span class="brand-divider" aria-hidden="true"></span>
       <span class="brand-product">{{ t('billing.title') }}</span>
     </a>
@@ -18,7 +18,7 @@
         </button>
         <div class="account-popover" hidden data-account-popover>
           <p class="account-email">{{ user.email }}</p>
-          {% if user.customer_no %}<p class="account-meta">{{ t('common.customer_no') }} {{ user.customer_no }}</p>{% endif %}
+          {% if user.customer_name %}<p class="account-meta">{{ user.customer_name }}</p>{% endif %}
           {% if user.role in ('admin', 'operator') %}<a class="menu-item" href="/admin/bills">{{ t('nav.console') }}</a>{% endif %}
           <form method="post" action="/logout">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

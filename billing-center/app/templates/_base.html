@@ -4,12 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t('billing.title') }}{% endblock %} · Globallyfulfill</title>
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=20261225-billing-filter">
   <link rel="icon" href="/static/img/favicon.png" type="image/png">
+  {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% block body %}{% endblock %}
+<div class="request-loading" data-request-loading hidden>
+  <div class="request-loading-card" role="status" aria-live="polite">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <p>{{ t('common.processing') }}</p>
+  </div>
+</div>
+<div class="file-name-tooltip" id="file-name-tooltip" role="tooltip" hidden></div>
+<div class="modal-root" data-confirm-modal hidden>
+  <div class="overlay is-static" data-confirm-cancel></div>
+  <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message" tabindex="-1">
+    <div class="confirm-modal-icon" aria-hidden="true">!</div>
+    <h2 id="confirm-modal-title">{{ t('common.confirm_title') }}</h2>
+    <p id="confirm-modal-message" data-confirm-message></p>
+    <p class="confirm-danger-note" data-confirm-danger-note hidden>{{ t('common.danger_note') }}</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" data-confirm-cancel>{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" type="button" data-confirm-accept>{{ t('common.confirm_action') }}</button>
+    </div>
+  </div>
+</div>
 <script>window.I18N = {{ i18n_js|tojson }};</script>
-<script src="/static/js/app.js" defer></script>
+<script src="/static/js/app.js?v=20261225-hard-delete" defer></script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+{# Stylesheets for the spreadsheet viewer, served from this app instead of a CDN (Univer 1.7.0, Apache-2.0). #}
+{% for css in ['design', 'ui', 'docs-ui', 'sheets-ui', 'sheets-formula-ui', 'sheets-numfmt-ui'] %}
+<link rel="stylesheet" href="/static/vendor/univer/@univerjs/{{ css }}@1.7.0/lib/index.css">
+{% endfor %}

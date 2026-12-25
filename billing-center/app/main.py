@@ -3,16 +3,20 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
+from zipfile import BadZipFile
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from openpyxl.utils.exceptions import InvalidFileException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 
-from . import auth, config, i18n, storage, web
+from . import auth, config, deletion, i18n, spreadsheet, storage, web
 from .admin import router as admin_router
 from .db import Connection, close_pool, connect, get_db, init_schema, now_iso
 from .security import verify_password
@@ -23,10 +27,14 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 PAGE_SIZE = 10
 
 def _startup() -> None:
+    config.validate_config()
     config.BILL_STORAGE_ROOT.mkdir(parents=True, exist_ok=True)
     conn = connect()
     try:
         init_schema(conn)
+        legacy_files = deletion.purge_legacy_soft_deleted(conn)
+        conn.commit()
+        deletion.discard_file_keys(legacy_files)
     finally:
         conn.close()
     if config.SECRET_KEY.startswith("dev-only"):
@@ -47,6 +55,8 @@ app = FastAPI(
     openapi_url=None,
     lifespan=lifespan,
 )
+# The spreadsheet viewer ships as static scripts; compressing them keeps the first preview quick.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.include_router(admin_router)
 
@@ -172,7 +182,9 @@ def login_submit(
         auth.issue_csrf_cookie(response, request.cookies.get(config.CSRF_COOKIE, ""))
         return response
 
-    user = conn.execute("SELECT * FROM users WHERE email = %s", (email_norm,)).fetchone()
+    user = conn.execute(
+        "SELECT * FROM users WHERE email = %s AND deleted_at IS NULL", (email_norm,)
+    ).fetchone()
     if user is None or not verify_password(user["password_hash"], password):
         auth.record_login_attempt(conn, email_norm, ip, False)
         token = request.cookies.get(config.CSRF_COOKIE, "")
@@ -211,9 +223,9 @@ def login_submit(
         return response
 
     customer = conn.execute(
-        "SELECT customer_no, is_active FROM customers WHERE id = %s", (user["customer_id"],)
+        "SELECT customer_no, is_active, deleted_at FROM customers WHERE id = %s", (user["customer_id"],)
     ).fetchone()
-    if customer is None or not customer["is_active"]:
+    if customer is None or not customer["is_active"] or customer["deleted_at"] is not None:
         auth.record_login_attempt(conn, email_norm, ip, False)
         token = request.cookies.get(config.CSRF_COOKIE, "")
         response = _login_context(
@@ -268,6 +280,8 @@ def _visible_bills_filter():
 def billing_center(
     request: Request,
     year: str = "",
+    q: str = "",
+    period_date: str = "",
     page: int = 1,
     conn: Connection = Depends(get_db),
 ):
@@ -277,11 +291,24 @@ def billing_center(
 
     page = max(1, page)
     year = year if year.isdigit() else ""
+    q = q.strip()[:100]
+    period_date = period_date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", period_date) else ""
     where = _visible_bills_filter()
     params = [user["customer_id"]]
     if year:
         where += " AND substr(b.period_end, 1, 4) = %s"
         params.append(year)
+    if q:
+        where += (
+            " AND (lower(coalesce(b.display_title, '') || ' ' || coalesce(b.original_filename, '')"
+            " || ' ' || b.bill_no) LIKE %s)"
+        )
+        params.append("%{}%".format(q.lower()))
+    if period_date:
+        # A bill matches when its billing period contains the chosen date.
+        where += " AND b.period_start <= %s AND b.period_end >= %s"
+        params.extend([period_date, period_date])
+    filtering = bool(year or q or period_date)
 
     total = conn.execute(
         "SELECT COUNT(*) AS c FROM bills b WHERE" + where, params
@@ -327,11 +354,13 @@ def billing_center(
     latest_id = latest["id"] if latest else None
 
     def page_url(target_page: int) -> str:
-        return "/billing?" + web.query_string(year=year, page=target_page)
+        return "/billing?" + web.query_string(year=year, q=q, period_date=period_date, page=target_page)
 
     year_urls = {
         "all": "/billing?page=1",
-        "items": [{"value": y, "url": "/billing?" + web.query_string(year=y)} for y in years],
+        "items": [
+            {"value": y, "url": "/billing?" + web.query_string(year=y, q=q, period_date=period_date)} for y in years
+        ],
         "current": year,
     }
 
@@ -342,12 +371,15 @@ def billing_center(
             "user": user,
             "bills": rows,
             "total": total,
+            "filtering": filtering,
             "page": page,
             "pages": pages,
             "offset": offset,
             "summary": summary,
             "latest_id": latest_id,
             "year": year,
+            "q": q,
+            "period_date": period_date,
             "year_urls": year_urls,
             "page_url": page_url,
             "csrf_token": user["csrf_token"],
@@ -382,6 +414,90 @@ def bill_detail(
     )
 
 
+@app.get("/billing/{bill_id}/preview")
+def bill_preview(
+    bill_id: str,
+    request: Request,
+    embedded: bool = False,
+    fallback: bool = False,
+    view: str = "",
+    conn: Connection = Depends(get_db),
+):
+    user, redirect_response = web.bill_guard(conn, request)
+    if redirect_response:
+        return redirect_response
+    bill = web.load_bill(conn, bill_id, user)
+    if bill["file_type"] != "xlsx":
+        raise HTTPException(status_code=404)
+
+    snapshot = None
+    preview = None
+    mode = "fallback" if fallback else ("sheet" if view == "sheet" else "pdf")
+    try:
+        path = storage.resolve_path(bill["file_key"])
+        if mode == "fallback":
+            preview = spreadsheet.build_xlsx_preview(path)
+        elif mode == "sheet":
+            snapshot = spreadsheet.build_workbook_snapshot(
+                path, bill["display_title"] or bill["original_filename"] or bill["bill_no"]
+            )
+        else:
+            # The document is generated once and reused; without LibreOffice the sheet viewer is shown instead.
+            if spreadsheet.cached_xlsx_pdf(path) is None:
+                mode = "sheet"
+            if mode == "sheet":
+                snapshot = spreadsheet.build_workbook_snapshot(
+                    path, bill["display_title"] or bill["original_filename"] or bill["bill_no"]
+                )
+    except spreadsheet.SnapshotError:
+        snapshot = None
+    except (FileNotFoundError, OSError, ValueError, KeyError, BadZipFile, InvalidFileException) as exc:
+        raise HTTPException(status_code=404) from exc
+    if mode == "sheet" and snapshot is None:
+        mode = "fallback"
+    if mode == "fallback" and preview is None:
+        try:
+            preview = spreadsheet.build_xlsx_preview(storage.resolve_path(bill["file_key"]))
+        except (FileNotFoundError, OSError, ValueError, KeyError, BadZipFile, InvalidFileException) as exc:
+            raise HTTPException(status_code=404) from exc
+
+    auth.log_download(conn, bill["id"], user["user_id"], "preview", request)
+    context = {"user": user, "bill": bill, "preview": preview, "snapshot": snapshot, "embedded": embedded}
+    context["mode"] = mode
+    context["fallback"] = mode == "fallback"
+    response = web.render(request, "xlsx_preview.html", context)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.get("/billing/{bill_id}/preview.pdf")
+def bill_preview_pdf(
+    bill_id: str,
+    request: Request,
+    conn: Connection = Depends(get_db),
+):
+    user, redirect_response = web.bill_guard(conn, request)
+    if redirect_response:
+        return redirect_response
+    bill = web.load_bill(conn, bill_id, user)
+    if bill["file_type"] != "xlsx":
+        raise HTTPException(status_code=404)
+    try:
+        pdf_path = spreadsheet.cached_xlsx_pdf(storage.resolve_path(bill["file_key"]))
+    except (FileNotFoundError, OSError) as exc:
+        raise HTTPException(status_code=404) from exc
+    if pdf_path is None:
+        raise HTTPException(status_code=404)
+
+    auth.log_download(conn, bill["id"], user["user_id"], "preview", request)
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 @app.get("/billing/{bill_id}/file")
 def bill_file(
     bill_id: str,
@@ -398,7 +514,9 @@ def bill_file(
     except FileNotFoundError:
         raise HTTPException(status_code=404)
 
-    action = "download" if disposition == "attachment" else "preview"
+    file_type = bill["file_type"] or "pdf"
+    is_pdf = file_type == "pdf"
+    action = "download" if disposition == "attachment" or not is_pdf else "preview"
     auth.log_download(conn, bill["id"], user["user_id"], action, request)
 
     headers = {
@@ -408,9 +526,13 @@ def bill_file(
     }
     return FileResponse(
         path,
-        media_type="application/pdf",
-        filename=bill["original_filename"] or "{}.pdf".format(bill["id"]),
-        content_disposition_type="attachment" if action == "download" else "inline",
+        media_type=(
+            "application/pdf"
+            if is_pdf
+            else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ),
+        filename=bill["original_filename"] or "{}.{}".format(bill["id"], file_type),
+        content_disposition_type="inline" if is_pdf and action == "preview" else "attachment",
         headers=headers,
     )
 

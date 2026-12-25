@@ -7,7 +7,7 @@
     <h1>{{ t('billing.title') }}</h1>
     <p class="page-sub">{{ t('billing.subtitle') }}</p>
   </div>
-  <span class="pill pill-customer">{{ t('common.customer_no') }} {{ user.customer_no }}</span>
+  <span class="pill pill-customer customer-name-pill">{{ user.customer_name }}</span>
 </div>
 
 <section class="stats-grid" aria-label="{{ t('billing.summary_aria') }}">
@@ -32,26 +32,31 @@
 <section class="card">
   <div class="card-head">
     <h2>{{ t('billing.history') }}</h2>
-    <form class="year-filter" method="get" action="/billing">
-      <label class="sr-only" for="year">{{ t('billing.filter_year') }}</label>
-      <select id="year" name="year" data-autosubmit>
-        <option value="" {% if not year %}selected{% endif %}>{{ t('billing.all_years') }}</option>
-        {% for item in year_urls["items"] %}
-        <option value="{{ item.value }}" {% if year == item.value %}selected{% endif %}>{{ item.value }}</option>
-        {% endfor %}
-      </select>
-      <noscript><button class="btn btn-secondary btn-sm" type="submit">{{ t('common.apply') }}</button></noscript>
-    </form>
   </div>
+  <form class="filter-bar billing-filter" method="get" action="/billing" aria-label="{{ t('billing.filter_aria') }}">
+    <input class="input" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ t('billing.search_placeholder') }}" aria-label="{{ t('billing.search_placeholder') }}">
+    <input class="input" type="date" name="period_date" value="{{ period_date }}" aria-label="{{ t('billing.filter_period_date') }}">
+    <select class="input" id="year" name="year" aria-label="{{ t('billing.filter_year') }}">
+      <option value="">{{ t('billing.all_years') }}</option>
+      {% for item in year_urls["items"] %}
+      <option value="{{ item.value }}" {% if year == item.value %}selected{% endif %}>{{ item.value }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">{{ t('admin.common.apply') }}</button>
+    <a class="btn btn-secondary" href="/billing">{{ t('admin.common.reset') }}</a>
+  </form>
+  {% if filtering %}
+  <p class="billing-result-count">{{ t('billing.result_count', total=total) }}</p>
+  {% endif %}
 
   {% if bills %}
   <div class="table-wrap bill-table-wrap">
     <table class="data-table">
       <thead>
         <tr>
-          <th scope="col">{{ t('billing.col_no') }}</th>
+          <th scope="col">{{ t('common.file_name') }}</th>
           <th scope="col">{{ t('billing.col_period') }}</th>
-          <th scope="col">{{ t('billing.col_date') }}</th>
+          <th scope="col">{{ t('common.uploaded_at') }}</th>
           <th scope="col" class="num">{{ t('billing.col_amount') }}</th>
           <th scope="col">{{ t('billing.col_version') }}</th>
           <th scope="col" class="actions-col">{{ t('billing.col_actions') }}</th>
@@ -60,14 +65,17 @@
       <tbody>
         {% for bill in bills %}
         <tr>
-          <td><span class="bill-no">{{ bill.bill_no }}</span></td>
+          <td>
+            <a class="table-primary file-name-link" href="/billing/{{ bill.id }}" data-full-name="{{ bill.display_title or bill.original_filename or bill.bill_no }}">{{ bill.display_title or bill.original_filename or bill.bill_no }}</a>
+            <span class="subnote">{{ bill.bill_no }} · {{ bill.file_type|upper }}</span>
+          </td>
           <td>
             <a class="table-primary" href="/billing/{{ bill.id }}">{{ bill|period }}</a>
             {% if bill.previous_versions %}
             <span class="subnote">{{ t('billing.previous_many' if bill.previous_versions > 1 else 'billing.previous_one', count=bill.previous_versions) }}</span>
             {% endif %}
           </td>
-          <td class="muted-cell">{{ bill.bill_date }}</td>
+          <td class="muted-cell">{{ bill.created_at|local_dt }}</td>
           <td class="num money">{{ bill.amount_minor|money(bill.currency) }}</td>
           <td>
             {% if bill.id == latest_id %}
@@ -78,7 +86,7 @@
           </td>
           <td class="actions">
             <a class="link" href="/billing/{{ bill.id }}">{{ t('common.view') }}</a>
-            <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+            <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
           </td>
         </tr>
         {% endfor %}
@@ -93,12 +101,12 @@
         <a class="bill-card-period" href="/billing/{{ bill.id }}">{{ bill|period }}</a>
         {% if bill.id == latest_id %}<span class="chip chip-latest">{{ t('billing.latest') }}</span>{% else %}<span class="version">v{{ bill.version }}</span>{% endif %}
       </div>
-      <p class="bill-card-no">{{ bill.bill_no }}</p>
+      <p class="bill-card-no file-name-text" data-full-name="{{ bill.display_title or bill.original_filename or bill.bill_no }}">{{ bill.display_title or bill.original_filename or bill.bill_no }} · {{ bill.bill_no }}</p>
       <p class="bill-card-amount money">{{ bill.amount_minor|money(bill.currency) }}</p>
-      <p class="bill-card-date">{{ t('billing.bill_date_prefix', date=bill.bill_date) }}</p>
+      <p class="bill-card-date">{{ t('billing.uploaded_prefix', time=bill.created_at|local_dt) }}</p>
       <div class="bill-card-actions">
         <a class="link" href="/billing/{{ bill.id }}">{{ t('common.view') }}</a>
-        <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_pdf') }}</a>
+        <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
       </div>
     </article>
     {% endfor %}
@@ -130,8 +138,11 @@
       <path d="M10 26h44" stroke="#F08519" stroke-width="2"/>
       <path d="M21 36h14M21 44h9" stroke="#ADB6BE" stroke-width="2" stroke-linecap="round"/>
     </svg>
-    <p class="empty-title">{{ t('billing.empty_title') }}</p>
-    <p class="empty-text">{{ t('billing.empty_text') }}</p>
+    <p class="empty-title">{{ t('billing.no_results_title') if filtering else t('billing.empty_title') }}</p>
+    <p class="empty-text">{{ t('billing.no_results_text') if filtering else t('billing.empty_text') }}</p>
+    {% if filtering %}
+    <a class="btn btn-secondary btn-sm" href="/billing">{{ t('admin.common.reset') }}</a>
+    {% endif %}
   </div>
   {% endif %}
 </section>

@@ -6,19 +6,31 @@ import os
 import re
 import shutil
 import uuid
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from fastapi import UploadFile
+from openpyxl import load_workbook
 
 from . import config
 
 _SAFE_CUSTOMER_NO = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+_SUPPORTED_EXTENSIONS = {".pdf", ".xlsx"}
+_ALLOWED_CONTENT_TYPES = {
+    "application/pdf",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+_MAX_XLSX_ENTRIES = 2000
+_MAX_XLSX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 
 
 class UploadError(Exception):
-    """Raised when an uploaded PDF fails validation."""
+    """Raised when an uploaded bill file fails validation."""
 
 
 @dataclass
@@ -27,6 +39,7 @@ class SavedFile:
     sha256: str
     size: int
     original_filename: str
+    file_type: str
 
 
 def safe_customer_no(customer_no: str) -> str:
@@ -58,18 +71,47 @@ def resolve_path(file_key: str) -> Path:
     return path
 
 
-async def save_pdf(upload: UploadFile, customer_no: str) -> SavedFile:
-    """Validate and persist an uploaded customer-version PDF, then return its metadata."""
+def _validate_pdf(path: Path, header: bytes, size: int) -> None:
+    if not header.startswith(b"%PDF"):
+        raise UploadError("The file is not a valid PDF (missing %PDF header).")
+    with path.open("rb") as handle:
+        handle.seek(max(0, size - 2048))
+        if b"%%EOF" not in handle.read():
+            raise UploadError("The file is not a valid PDF (missing %%EOF marker).")
+
+
+def _validate_xlsx(path: Path) -> None:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+            required = {"[Content_Types].xml", "xl/workbook.xml"}
+            if not required.issubset(names):
+                raise UploadError("The file is not a valid XLSX workbook.")
+            infos = archive.infolist()
+            if len(infos) > _MAX_XLSX_ENTRIES:
+                raise UploadError("The XLSX workbook contains too many entries.")
+            if sum(info.file_size for info in infos) > _MAX_XLSX_UNCOMPRESSED_BYTES:
+                raise UploadError("The XLSX workbook is too large after decompression.")
+        with path.open("rb") as handle:
+            workbook = load_workbook(handle, read_only=True, data_only=False, keep_links=False)
+            workbook.close()
+    except UploadError:
+        raise
+    except Exception as exc:
+        raise UploadError("The file is not a valid XLSX workbook.") from exc
+
+
+def save_bill_file(upload: UploadFile, customer_no: str) -> SavedFile:
+    """Validate and persist a PDF or XLSX, then return its stored metadata."""
     filename = (upload.filename or "").strip()
     if not filename:
-        raise UploadError("Please choose a PDF file.")
-    if not filename.lower().endswith(".pdf"):
-        raise UploadError("Only PDF files are accepted (.pdf).")
-    if upload.content_type and upload.content_type not in (
-        "application/pdf",
-        "application/octet-stream",
-    ):
-        raise UploadError("Only PDF files are accepted (application/pdf).")
+        raise UploadError("Please choose a PDF or XLSX file.")
+    filename = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    extension = Path(filename).suffix.lower()
+    if extension not in _SUPPORTED_EXTENSIONS:
+        raise UploadError("Only PDF and XLSX files are accepted.")
+    if upload.content_type and upload.content_type not in _ALLOWED_CONTENT_TYPES:
+        raise UploadError("Only PDF and XLSX content types are accepted.")
 
     root = storage_root()
     tmp_dir = root / "tmp"
@@ -81,7 +123,7 @@ async def save_pdf(upload: UploadFile, customer_no: str) -> SavedFile:
     try:
         with open(tmp_path, "wb") as handle:
             while True:
-                chunk = await upload.read(256 * 1024)
+                chunk = upload.file.read(256 * 1024)
                 if not chunk:
                     break
                 if not header:
@@ -89,16 +131,21 @@ async def save_pdf(upload: UploadFile, customer_no: str) -> SavedFile:
                 total += len(chunk)
                 if total > config.MAX_UPLOAD_BYTES:
                     raise UploadError(
-                        "The PDF is larger than {} MB.".format(config.MAX_UPLOAD_BYTES // (1024 * 1024))
+                        "The bill file is larger than {} MB.".format(
+                            config.MAX_UPLOAD_BYTES // (1024 * 1024)
+                        )
                     )
                 handle.write(chunk)
             handle.flush()
             os.fsync(handle.fileno())
 
         if total == 0:
-            raise UploadError("The PDF file is empty.")
-        if not header.startswith(b"%PDF"):
-            raise UploadError("The file is not a valid PDF (missing %PDF header).")
+            raise UploadError("The bill file is empty.")
+        file_type = extension[1:]
+        if file_type == "pdf":
+            _validate_pdf(tmp_path, header, total)
+        else:
+            _validate_xlsx(tmp_path)
 
         digest = hashlib.sha256()
         with open(tmp_path, "rb") as handle:
@@ -108,7 +155,7 @@ async def save_pdf(upload: UploadFile, customer_no: str) -> SavedFile:
         customer_dir = root / "customers" / safe_customer_no(customer_no)
         customer_dir.mkdir(parents=True, exist_ok=True)
         file_id = uuid.uuid4().hex
-        destination = customer_dir / "{}.pdf".format(file_id)
+        destination = customer_dir / "{}.{}".format(file_id, file_type)
         os.replace(tmp_path, destination)
         try:
             dir_fd = os.open(str(customer_dir), os.O_RDONLY)
@@ -120,10 +167,11 @@ async def save_pdf(upload: UploadFile, customer_no: str) -> SavedFile:
             pass
 
         return SavedFile(
-            file_key="customers/{}/{}.pdf".format(customer_no, file_id),
+            file_key="customers/{}/{}.{}".format(customer_no, file_id, file_type),
             sha256=digest.hexdigest(),
             size=total,
             original_filename=filename[:200],
+            file_type=file_type,
         )
     except Exception:
         if tmp_path.exists():
