@@ -116,6 +116,21 @@ cp .env.example .env            # 修改 SECRET_KEY，本地保持 SESSION_COOKI
 4.  备份：每日 `pg_dump` + 账单目录同步/对象存储复制，备份加密；每季度做一次恢复演练并核对 `file_sha256`。
 5.  日志与审计建议保留 180–365 天；`/healthz` 用于探活，不返回版本或路径信息。
 
+### 容器部署
+
+仓库根目录的 `Dockerfile` 基于 `python:3.13-slim`，安装项目依赖和 `libreoffice-calc`（用于 XLSX 转 PDF 预览）及 Noto CJK 字体，以非 root 用户运行，监听 `$PORT`（默认 8000），账单文件存放在 `/data/bills`。
+
+```bash
+# 在仓库根目录执行
+docker build -t billing-center .
+docker run -d -p 8000:8000 --env-file billing-center/.env -v billing-bills:/data/bills billing-center
+curl -i http://127.0.0.1:8000/healthz
+```
+
+- `.env` 的写法与直接运行时相同；`BILL_STORAGE_ROOT` 已由镜像固定为 `/data/bills`，请把该目录挂载为数据卷，否则重新部署后账单文件会丢失。
+- 直接在 Linux 服务器运行（不用容器）时，改为安装 `libreoffice-calc` 和中文字体（Debian/Ubuntu：`fonts-noto-cjk`），应用会自动在常见路径查找 `soffice`，也可用 `LIBREOFFICE_PATH` 指定。
+- 未安装 LibreOffice 时，Excel 预览会自动退回为表格视图，不影响上传和下载。
+
 ## 验收对照（方案第 11 节）
 
 - A1 登录 / A2 会话退出 / A3 客户隔离 / A4 运营发布撤回 / A5 版本 / A6 文件校验 / A7 私有文件 / A8 下载记录：已实现，越权与文件校验路径可用上面的路由手工复核。

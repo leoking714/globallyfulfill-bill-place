@@ -1,0 +1,12 @@
+# Keep the image small and free of local-only files.
+.git
+**/.DS_Store
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.env
+**/.screenshots
+billing-center/storage
+billing-center/tests
+交付文档
