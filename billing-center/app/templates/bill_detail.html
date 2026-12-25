@@ -21,7 +21,7 @@
   </div>
   <div class="page-actions">
     <a class="btn btn-secondary" href="{{ '/admin/bills' if user.role in ('admin', 'operator') else '/billing' }}"><span aria-hidden="true">←</span> {{ t('common.back_to_bills') }}</a>
-    <a class="btn btn-primary" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
+    {% if file_available %}<a class="btn btn-primary" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>{% endif %}
   </div>
 </div>
 
@@ -121,12 +121,19 @@
   </div>
 
   <div class="tab-panel" id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" data-panel="pdf" hidden>
+    {% if file_available %}
     <div class="pdf-toolbar">
       <span class="pdf-title file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</span>
       <a class="btn btn-primary btn-sm" href="/billing/{{ bill.id }}/file?disposition=attachment">{{ t('common.download_file') }}</a>
     </div>
     <iframe class="pdf-frame" src="/billing/{{ bill.id }}/{{ 'preview?embedded=1' if bill.file_type == 'xlsx' else 'file' }}" title="{{ t('detail.xlsx_preview') if bill.file_type == 'xlsx' else t('detail.pdf_preview') }}"></iframe>
     <p class="pdf-fallback">{{ t('detail.pdf_fallback') }} <a class="link" href="/billing/{{ bill.id }}/{{ 'preview' if bill.file_type == 'xlsx' else 'file' }}" target="_blank" rel="noopener">{{ t('detail.open_new_tab') }}</a> {{ t('common.or') }} {{ t('common.download_file') }}.</p>
+    {% else %}
+    <div class="empty-inline" data-file-missing>
+      <strong>{{ t('detail.file_missing_title') }}</strong>
+      <p>{{ t('detail.file_missing_text') }}</p>
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

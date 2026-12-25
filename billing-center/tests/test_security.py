@@ -1018,6 +1018,42 @@ def test_publish_with_custom_bill_number():
     assert re.fullmatch(r"INV-\d{6}-\d{6}", generated)
 
 
+def test_missing_bill_file_shows_a_clear_notice_instead_of_a_nested_page():
+    admin = _admin_client()
+    token = _csrf(admin.get("/admin/bills?view=publish").text)
+    created = admin.post(
+        "/admin/bills/publish",
+        data={"csrf_token": token, "customer_id": "1", "period_start": "2026-10-01", "period_end": "2026-10-02"},
+        files={"bill_file": ("lost.pdf", PDF_BYTES, "application/pdf")},
+        follow_redirects=False,
+    )
+    assert created.status_code == 302
+    conn = connect()
+    try:
+        row = conn.execute(
+            "SELECT id, file_key FROM bills WHERE period_start = '2026-10-01' AND customer_id = 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    config.BILL_STORAGE_ROOT.joinpath(row["file_key"]).unlink()
+
+    customer = _customer_client()
+    detail = customer.get("/billing/{}".format(row["id"]))
+    assert detail.status_code == 200
+    assert "data-file-missing" in detail.text
+    assert "The original file for this bill is missing" in detail.text
+    assert "pdf-frame" not in detail.text  # no frame, so no page inside the page
+
+    preview = customer.get("/billing/{}/preview?embedded=1".format(row["id"]))
+    assert preview.status_code == 404
+    assert "The bill file is no longer available" in preview.text
+    assert "data-error-page" in preview.text
+    assert "error-card" not in preview.text  # the frame variant has no logo card of its own
+
+    download = customer.get("/billing/{}/file".format(row["id"]))
+    assert download.status_code == 404
+
+
 def test_customer_billing_search_by_name_and_date():
     customer = _customer_client()
 

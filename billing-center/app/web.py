@@ -75,6 +75,8 @@ def render(request: Request, template_name: str, context: Optional[dict] = None,
             "dangerTitle": i18n.translate(lang, "common.danger_title"),
             "dangerNote": i18n.translate(lang, "common.danger_note"),
             "dangerCountdown": i18n.translate(lang, "common.danger_countdown"),
+            "frameSessionExpired": i18n.translate(lang, "js.frame_session_expired"),
+            "frameLoadFailed": i18n.translate(lang, "js.frame_load_failed"),
         },
     }
     if context:

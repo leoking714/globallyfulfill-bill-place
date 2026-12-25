@@ -493,6 +493,31 @@
     });
   });
 
+  /* ------------------------------------------------- preview frames */
+  // A sign-in page or an error page inside the preview frame would look like a page within
+  // the page. Replace it with one line and keep the rest of the bill detail usable.
+  document.querySelectorAll("iframe.pdf-frame").forEach(function (frame) {
+    frame.addEventListener("load", function () {
+      var doc;
+      try {
+        doc = frame.contentDocument;
+      } catch (error) {
+        return;
+      }
+      var body = doc && doc.body;
+      if (!body) return;
+      var expired = body.querySelector("[data-login-form]");
+      var failed = body.querySelector("[data-error-page]");
+      if (!expired && !failed) return;
+      frame.hidden = true;
+      var labels = window.I18N || {};
+      var note = document.createElement("p");
+      note.className = "empty-inline";
+      note.textContent = expired ? labels.frameSessionExpired : labels.frameLoadFailed;
+      frame.parentNode.insertBefore(note, frame.nextSibling);
+    });
+  });
+
   /* --------------------------------------------------------- account menu */
   var accountMenu = document.querySelector("[data-account-menu]");
   if (accountMenu) {

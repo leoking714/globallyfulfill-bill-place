@@ -397,6 +397,10 @@ def bill_detail(
     if redirect_response:
         return redirect_response
     bill = web.load_bill(conn, bill_id, user)
+    try:
+        file_available = storage.resolve_path(bill["file_key"]).is_file()
+    except (FileNotFoundError, OSError, ValueError):
+        file_available = False
     lines = conn.execute(
         "SELECT * FROM bill_lines WHERE bill_id = %s ORDER BY line_no ASC", (bill_id,)
     ).fetchall()
@@ -409,8 +413,26 @@ def bill_detail(
             "bill": bill,
             "lines": lines,
             "lines_total": lines_total,
+            "file_available": file_available,
             "csrf_token": user["csrf_token"],
         },
+    )
+
+
+def _file_missing_response(request: Request):
+    """Explain a lost bill file instead of showing a generic error inside the preview frame."""
+    lang = i18n.lang_of(request)
+    return web.render(
+        request,
+        "error.html",
+        {
+            "status_code": 404,
+            "title": i18n.translate(lang, "error.file_missing_title"),
+            "message": i18n.translate(lang, "error.file_missing_text"),
+            "action_url": "/billing",
+            "action_label": i18n.translate(lang, "error.back"),
+        },
+        status_code=404,
     )
 
 
@@ -427,14 +449,16 @@ def bill_preview(
     if redirect_response:
         return redirect_response
     bill = web.load_bill(conn, bill_id, user)
-    if bill["file_type"] != "xlsx":
-        raise HTTPException(status_code=404)
-
     snapshot = None
     preview = None
-    mode = "fallback" if fallback else ("sheet" if view == "sheet" else "pdf")
     try:
         path = storage.resolve_path(bill["file_key"])
+    except (FileNotFoundError, OSError, ValueError):
+        return _file_missing_response(request)
+    if bill["file_type"] != "xlsx":
+        raise HTTPException(status_code=404)
+    mode = "fallback" if fallback else ("sheet" if view == "sheet" else "pdf")
+    try:
         if mode == "fallback":
             preview = spreadsheet.build_xlsx_preview(path)
         elif mode == "sheet":
@@ -485,7 +509,9 @@ def bill_preview_pdf(
         raise HTTPException(status_code=404)
     try:
         pdf_path = spreadsheet.cached_xlsx_pdf(storage.resolve_path(bill["file_key"]))
-    except (FileNotFoundError, OSError) as exc:
+    except (FileNotFoundError, OSError, ValueError) as exc:
+        if isinstance(exc, FileNotFoundError):
+            return _file_missing_response(request)
         raise HTTPException(status_code=404) from exc
     if pdf_path is None:
         raise HTTPException(status_code=404)

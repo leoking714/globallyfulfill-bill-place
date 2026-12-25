@@ -482,6 +482,30 @@ a {
   animation: loading-spin 0.8s linear infinite;
 }
 
+/* Error content shown inside a preview frame: one quiet line, never a nested page. */
+.error-inline {
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.empty-inline[data-file-missing] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 36px 24px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.empty-inline[data-file-missing] p {
+  margin: 0;
+}
+
+.pdf-frame[hidden] {
+  display: none;
+}
+
 /* Whole page: the page is softened so the small spinner and caption read clearly. */
 .request-loading {
   position: fixed;

@@ -2,7 +2,13 @@
 {% block title %}{{ status_code }} · {{ title }}{% endblock %}
 {% block body_class %}error-page{% endblock %}
 {% block body %}
-<main class="error-wrap">
+{# Inside a preview frame only a short line is shown, so no second page appears within the page. #}
+{% if request.query_params.get('embedded') %}
+<main class="error-inline" data-error-page>
+  <p class="empty-inline">{{ title }} — {{ message }}</p>
+</main>
+{% else %}
+<main class="error-wrap" data-error-page>
   <div class="error-card">
     {% set logo_height = 40 %}{% include "_logo.html" %}
     <div class="error-lang">{% include "_lang_switch.html" %}</div>
@@ -12,4 +18,5 @@
     <a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>
   </div>
 </main>
+{% endif %}
 {% endblock %}
