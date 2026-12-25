@@ -405,6 +405,10 @@ def bill_detail(
         "SELECT * FROM bill_lines WHERE bill_id = %s ORDER BY line_no ASC", (bill_id,)
     ).fetchall()
     lines_total = sum(int(line["amount_minor"]) for line in lines)
+    uploader = None
+    if bill["created_by"] is not None:
+        row = conn.execute("SELECT email FROM users WHERE id = %s", (bill["created_by"],)).fetchone()
+        uploader = row["email"] if row else None
     return web.render(
         request,
         "bill_detail.html",
@@ -414,6 +418,7 @@ def bill_detail(
             "lines": lines,
             "lines_total": lines_total,
             "file_available": file_available,
+            "uploader": uploader,
             "csrf_token": user["csrf_token"],
         },
     )

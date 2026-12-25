@@ -1636,7 +1636,13 @@ def test_file_name_tooltip_and_menu_order():
     page = admin.get("/admin/bills")
     assert 'id="file-name-tooltip"' in page.text
     assert "data-full-name=" in page.text
-    assert admin.get("/billing/bill-cust1-v1").text.count("data-full-name=") >= 2
+    detail = admin.get("/billing/bill-cust1-v1").text
+    assert detail.count("data-full-name=") >= 1  # the file name stays on the preview tab
+    # The summary carries business information, not file bookkeeping.
+    assert "Customer One" in detail and "Customer No. CUST1" in detail
+    assert "Uploaded by" in detail and "admin@example.com" in detail
+    assert "v1 · Published" in detail
+    assert "File type" not in detail
 
     operators_index = page.text.index('href="/admin/operators"')
     audit_index = page.text.index('href="/admin/audit"')

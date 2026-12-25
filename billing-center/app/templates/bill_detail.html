@@ -39,20 +39,13 @@
   </div>
   <dl class="summary-grid">
     <div>
+      <dt>{{ t('common.customer') }}</dt>
+      <dd>{{ bill.customer_name }}</dd>
+      {% if user.role in ('admin', 'operator') %}<dd class="subnote">{{ t('common.customer_no') }} {{ bill.customer_no }}</dd>{% endif %}
+    </div>
+    <div>
       <dt>{{ t('common.bill_no') }}</dt>
       <dd class="bill-no">{{ bill.bill_no }}</dd>
-    </div>
-    <div>
-      <dt>{{ t('common.file_name') }}</dt>
-      <dd class="file-name-text" data-full-name="{{ bill_file_name }}">{{ bill_file_name }}</dd>
-    </div>
-    <div>
-      <dt>{{ t('common.file_type') }}</dt>
-      <dd>{{ bill.file_type|upper }} · {{ bill.file_size|file_size }}</dd>
-    </div>
-    <div>
-      <dt>{{ t('common.uploaded_at') }}</dt>
-      <dd>{{ bill.created_at|local_dt }}</dd>
     </div>
     <div>
       <dt>{{ t('common.period') }}</dt>
@@ -68,8 +61,18 @@
     </div>
     <div>
       <dt>{{ t('common.version') }}</dt>
-      <dd>v{{ bill.version }}</dd>
+      <dd>v{{ bill.version }} · {{ t('common.status_void') if bill.status == 'void' else t('common.status_published') }}</dd>
     </div>
+    <div>
+      <dt>{{ t('common.uploaded_at') }}</dt>
+      <dd>{{ bill.created_at|local_dt }}</dd>
+    </div>
+    {% if user.role in ('admin', 'operator') %}
+    <div>
+      <dt>{{ t('common.uploader') }}</dt>
+      <dd>{{ uploader or '—' }}</dd>
+    </div>
+    {% endif %}
   </dl>
 </section>
 
