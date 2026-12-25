@@ -35,7 +35,7 @@
   {% endif %}
 </div>
 
-<form class="filter-bar" method="get" action="/admin/customers" aria-label="{{ t('admin.customers.search_placeholder') }}">
+<form class="filter-bar" method="get" action="/admin/customers" data-loading-target="#account-list-card" data-loading-target="#customer-list-card" aria-label="{{ t('admin.customers.search_placeholder') }}">
   <input type="hidden" name="board" value="customers">
   <input type="hidden" name="view" value="list">
   <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.customers.search_placeholder') }}" aria-label="{{ t('admin.customers.search_placeholder') }}">
@@ -48,7 +48,7 @@
   <a class="link" href="{{ view_urls.list }}">{{ t('admin.common.reset') }}</a>
 </form>
 
-<section class="card card-table">
+<section class="card card-table loading-target" id="customer-list-card">
   <div class="table-wrap">
     <table class="data-table">
       <thead>
@@ -142,7 +142,7 @@
   <a class="link" href="{{ view_urls.list }}">{{ t('admin.common.reset') }}</a>
 </form>
 
-<section class="card card-table">
+<section class="card card-table loading-target" id="account-list-card">
   <div class="table-wrap">
     <table class="data-table">
       <thead>

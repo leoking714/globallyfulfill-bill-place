@@ -13,7 +13,7 @@
   </nav>
 </div>
 
-<form class="filter-bar" method="get" action="/admin/bills" aria-label="{{ t('admin.bills.filter_aria') }}">
+<form class="filter-bar" method="get" action="/admin/bills" data-loading-target="#bill-list-card" aria-label="{{ t('admin.bills.filter_aria') }}">
   <input type="hidden" name="file_type" value="{{ file_type }}">
   <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.bills.search_placeholder') }}" aria-label="{{ t('admin.bills.filter_aria') }}">
   <input class="input" type="date" name="period_date" value="{{ period_date }}" aria-label="{{ t('admin.bills.period_date') }}">
@@ -32,7 +32,7 @@
   <a class="segment {% if file_type == 'xlsx' %}is-active{% endif %}" href="{{ type_urls.xlsx }}" {% if file_type == 'xlsx' %}aria-current="page"{% endif %}>Excel</a>
 </nav>
 
-<section class="card card-table">
+<section class="card card-table loading-target" id="bill-list-card">
   <div class="table-wrap">
     <table class="data-table admin-table">
       <thead>

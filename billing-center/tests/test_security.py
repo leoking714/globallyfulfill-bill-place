@@ -1055,14 +1055,14 @@ def test_customer_billing_search_by_name_and_date():
 def test_customer_and_operator_search_and_status_filters():
     admin = _admin_client()
     page = admin.get("/admin/customers?q=two@example.com")
-    listing = page.text.split('<section class="card card-table">', 1)[1]
+    listing = page.text.split('id="customer-list-card"', 1)[1]
     assert "Customer Two" in listing
     assert "Customer One" not in listing
 
     token = _csrf(admin.get("/admin/customers").text)
     admin.post("/admin/customers/1/toggle", data={"csrf_token": token})
     inactive = admin.get("/admin/customers?status=inactive")
-    inactive_listing = inactive.text.split('<section class="card card-table">', 1)[1]
+    inactive_listing = inactive.text.split('id="customer-list-card"', 1)[1]
     assert "Customer One" in inactive_listing
     assert "Customer Two" not in inactive_listing
 

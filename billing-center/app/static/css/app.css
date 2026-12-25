@@ -463,6 +463,26 @@ a {
   to { transform: rotate(360deg); }
 }
 
+/* Two loading styles share one spinner: a whole-page veil for actions that navigate
+   away, and an in-place veil for actions that only refresh a list or a preview. */
+
+@keyframes loading-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.loading-spinner {
+  display: block;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid var(--blue-tint);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: loading-spin 0.8s linear infinite;
+}
+
+/* Whole page: the page is softened so the small spinner and caption read clearly. */
 .request-loading {
   position: fixed;
   inset: 0;
@@ -471,8 +491,10 @@ a {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(15, 23, 42, 0.3);
-  backdrop-filter: blur(2px);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: loading-fade 0.18s ease-out;
 }
 
 .request-loading[hidden] {
@@ -483,25 +505,44 @@ a {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  min-width: 220px;
-  padding: 26px 32px;
-  border-radius: 16px;
-  background: var(--white);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
-  animation: confirm-modal-in 0.2s ease-out;
+  gap: 12px;
 }
 
 .request-loading-card p {
   color: var(--ink-500);
-  font-size: 14px;
+  font-size: 13px;
+  letter-spacing: 0.01em;
 }
 
-.loading-spinner {
-  display: block;
-  width: 30px;
-  height: 30px;
-  border: 3px solid var(--blue-tint);
+/* In place: the veil and spinner are drawn over the target element itself. */
+.loading-target {
+  position: relative;
+}
+
+.loading-target[data-loading]::before,
+.loading-target[data-loading]::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  animation: loading-fade 0.18s ease-out;
+  pointer-events: none;
+}
+
+.loading-target[data-loading]::before {
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+/* --loading-y is the centre of the part of the element that is on screen (set by script). */
+.loading-target[data-loading]::after {
+  top: var(--loading-y, 50%);
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  box-sizing: border-box;
+  border: 2.5px solid var(--blue-tint);
   border-top-color: var(--blue);
   border-radius: 50%;
   animation: loading-spin 0.8s linear infinite;

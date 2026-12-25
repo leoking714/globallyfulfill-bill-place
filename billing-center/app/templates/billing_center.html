@@ -33,7 +33,7 @@
   <div class="card-head">
     <h2>{{ t('billing.history') }}</h2>
   </div>
-  <form class="filter-bar billing-filter" method="get" action="/billing" aria-label="{{ t('billing.filter_aria') }}">
+  <form class="filter-bar billing-filter" method="get" action="/billing" data-loading-target="card" aria-label="{{ t('billing.filter_aria') }}">
     <input class="input" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ t('billing.search_placeholder') }}" aria-label="{{ t('billing.search_placeholder') }}">
     <input class="input" type="date" name="period_date" value="{{ period_date }}" aria-label="{{ t('billing.filter_period_date') }}">
     <select class="input" id="year" name="year" aria-label="{{ t('billing.filter_year') }}">

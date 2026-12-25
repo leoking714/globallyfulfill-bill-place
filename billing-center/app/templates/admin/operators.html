@@ -24,7 +24,7 @@
 </div>
 {% endif %}
 
-<form class="filter-bar" method="get" action="/admin/operators" aria-label="{{ t('admin.operators.search_placeholder') }}">
+<form class="filter-bar" method="get" action="/admin/operators" data-loading-target="#operator-list-card" aria-label="{{ t('admin.operators.search_placeholder') }}">
   <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('admin.operators.search_placeholder') }}" aria-label="{{ t('admin.operators.search_placeholder') }}">
   <select class="input" name="status" aria-label="{{ t('admin.common.status') }}">
     <option value="all" {% if status == 'all' %}selected{% endif %}>{{ t('admin.common.status_all') }}</option>
@@ -87,7 +87,7 @@
   </div>
 </div>
 
-<section class="card card-table">
+<section class="card card-table loading-target" id="operator-list-card">
   <div class="card-head">
     <h2>{{ t('admin.operators.list') }}</h2>
   </div>

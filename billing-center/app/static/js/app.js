@@ -426,9 +426,14 @@
   }
 
   var requestLoading = document.querySelector("[data-request-loading]");
-  window.addEventListener("pageshow", function () {
+  function clearLoading() {
     if (requestLoading) requestLoading.hidden = true;
-  });
+    document.querySelectorAll("[data-loading]").forEach(function (element) {
+      delete element.dataset.loading;
+      element.removeAttribute("aria-busy");
+    });
+  }
+  window.addEventListener("pageshow", clearLoading);
 
   /* --------------------------------------------------- submit button states */
   document.querySelectorAll("form").forEach(function (form) {
@@ -451,14 +456,36 @@
       }
       submit.disabled = true;
       submit.classList.add("is-loading");
-      window.setTimeout(function () {
-        if (requestLoading && submit.isConnected && submit.disabled) {
-          requestLoading.hidden = false;
-        }
-      }, 180);
+
+      // Forms that only refresh part of the page spin in place; others veil the whole page.
+      var targetSelector = form.getAttribute("data-loading-target");
+      var target = null;
+      if (targetSelector === "card") {
+        target = form.closest(".card");
+      } else if (targetSelector) {
+        target = document.querySelector(targetSelector);
+      }
+      if (target) {
+        // Centre the spinner on the visible part of the target, not on its full height.
+        var rect = target.getBoundingClientRect();
+        var visibleCenter = (Math.max(rect.top, 0) + Math.min(rect.bottom, window.innerHeight)) / 2 - rect.top;
+        target.style.setProperty("--loading-y", Math.max(28, Math.min(visibleCenter, rect.height - 28)) + "px");
+        target.setAttribute("data-loading", "");
+        target.setAttribute("aria-busy", "true");
+      } else {
+        window.setTimeout(function () {
+          if (requestLoading && submit.isConnected && submit.disabled) {
+            requestLoading.hidden = false;
+          }
+        }, 180);
+      }
       window.setTimeout(function () {
         if (!submit.isConnected) return;
         if (requestLoading) requestLoading.hidden = true;
+        if (target) {
+          delete target.dataset.loading;
+          target.removeAttribute("aria-busy");
+        }
         submit.disabled = false;
         submit.classList.remove("is-loading");
         if (submit.dataset.originalText) submit.textContent = submit.dataset.originalText;
